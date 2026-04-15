@@ -83,7 +83,7 @@ type TlsOptionsResponse struct {
 
 // Cluster objects.
 type Cluster struct {
-	Uid                 string   `json:"clusterId"`
+	Uid                 string   `json:"uid"`
 	Name                string   `json:"name"`
 	Entrypoint4         string   `json:"ip"`
 	Entrypoint6         string   `json:"ipv6"`

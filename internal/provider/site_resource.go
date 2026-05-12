@@ -223,7 +223,7 @@ func (r *siteResource) Schema(_ context.Context, _ resource.SchemaRequest, resp 
 				Optional: true,
 				Computed: true,
 				Description: "Enable HSTS (default: **hsts**). Supported values:\n" +
-					" * **hsts**: Enable HSTS\n" +
+					"  * **hsts**: Enable HSTS\n" +
 					"  * **hstss**: Enable HSTS including subdomains\n" +
 					"  * **hstsp**: Enable HSTS including subdomains and preloading\n" +
 					"  * **none**: Disable HSTS.",

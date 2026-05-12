@@ -1,6 +1,6 @@
 module terraform-provider-ogo
 
-go 1.23.7
+go 1.24.4
 
 require (
 	github.com/hashicorp/terraform-plugin-framework v1.15.0

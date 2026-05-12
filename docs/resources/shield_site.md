@@ -125,7 +125,7 @@ resource "ogo_shield_site" "bar_example_com" {
 - `contract_number` (String) Contract number to which the site is attached, only required if multiple contracts exist for this organization. List of available contracts can be retrieved from `ogo_shield_contrats` data source.
 - `force_https` (Boolean) Redirect HTTP request to HTTPS (default: **false**).
 - `hsts` (String) Enable HSTS (default: **hsts**). Supported values:
- * **hsts**: Enable HSTS
+  * **hsts**: Enable HSTS
   * **hstss**: Enable HSTS including subdomains
   * **hstsp**: Enable HSTS including subdomains and preloading
   * **none**: Disable HSTS.

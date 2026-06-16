@@ -104,6 +104,16 @@ resource "ogo_shield_site" "bar_example_com" {
       comment = "Home IPv6"
     },
   ]
+  blacklisted_ips = [
+    {
+      ip      = "1.2.3.4/28"
+      comment = "Attacker IPv4"
+    },
+    {
+      ip      = "fda1:a9bb:d292:1234::/64"
+      comment = "Attacker IPv6"
+    },
+  ]
 }
 ```
 
@@ -132,6 +142,7 @@ resource "ogo_shield_site" "bar_example_com" {
   * **hstsp**: Enable HSTS including subdomains and preloading
   * **none**: Disable HSTS.
 - `ip_exceptions` (Attributes Set) Passthrough mode for IPs. Requests from those IPs will never be blocked. (see [below for nested schema](#nestedatt--ip_exceptions))
+- `blacklisted_ips` (Attributes Set) Blacklist mode for IPs. Requests from those IPs will always be blocked. (see [below for nested schema](#nestedatt--ip_exceptions))
 - `log_export_enabled` (Boolean) Enable log export for this site (default: **false**).
 - `origin_mtls_enabled` (Boolean) Enable mTLS between Ogo and the origin server (default: **false**).
 - `origin_port` (Number) Port to be used to access the origin server. Must be defined only if different from standard HTTP port 443 or 80, otherwise let Ogo choose the correct port.

@@ -49,6 +49,7 @@ resource "ogo_shield_site" "foo" {
 					// Verify first site
 					resource.TestCheckResourceAttr("ogo_shield_site.foo", "audit_mode", "false"),
 					resource.TestCheckResourceAttr("ogo_shield_site.foo", "blacklisted_countries.#", "0"),
+					resource.TestCheckResourceAttr("ogo_shield_site.foo", "blacklisted_ips.#", "0"),
 					resource.TestCheckResourceAttr("ogo_shield_site.foo", "cache_enabled", "false"),
 					resource.TestCheckResourceAttr("ogo_shield_site.foo", "cluster_entrypoint_4", clusterEntrypoint4),
 					resource.TestCheckResourceAttr("ogo_shield_site.foo", "cluster_entrypoint_6", clusterEntrypoint6),
@@ -194,6 +195,12 @@ resource "ogo_shield_site" "bar" {
       comment = "Home IPv4"
     }
   ]
+  blacklisted_ips = [
+    {
+      ip      = "1.2.3.4/32"
+      comment = "Attacker IPv4"
+    }
+  ]
 }
 `,
 				Check: resource.ComposeAggregateTestCheckFunc(
@@ -220,6 +227,9 @@ resource "ogo_shield_site" "bar" {
 					resource.TestCheckResourceAttr("ogo_shield_site.bar", "ip_exceptions.#", "1"),
 					resource.TestCheckResourceAttr("ogo_shield_site.bar", "ip_exceptions.0.ip", "131.220.78.219/32"),
 					resource.TestCheckResourceAttr("ogo_shield_site.bar", "ip_exceptions.0.comment", "Home IPv4"),
+					resource.TestCheckResourceAttr("ogo_shield_site.bar", "blacklisted_ips.#", "1"),
+					resource.TestCheckResourceAttr("ogo_shield_site.bar", "blacklisted_ips.0.ip", "1.2.3.4/32"),
+					resource.TestCheckResourceAttr("ogo_shield_site.bar", "blacklisted_ips.0.comment", "Attacker IPv4"),
 					resource.TestCheckResourceAttr("ogo_shield_site.bar", "log_export_enabled", "false"),
 					resource.TestCheckResourceAttr("ogo_shield_site.bar", "origin_mtls_enabled", "false"),
 					resource.TestCheckResourceAttr("ogo_shield_site.bar", "origin_scheme", "http"),
@@ -335,6 +345,12 @@ resource "ogo_shield_site" "bar" {
       comment = "Home IPv6"
     }
   ]
+  blacklisted_ips = [
+    {
+      ip      = "6.6.6.6/32"
+      comment = "Other attacker"
+    }
+  ]
 }
 `,
 				Check: resource.ComposeAggregateTestCheckFunc(
@@ -355,6 +371,9 @@ resource "ogo_shield_site" "bar" {
 					resource.TestCheckResourceAttr("ogo_shield_site.bar", "hsts", "hstss"),
 					resource.TestCheckResourceAttr("ogo_shield_site.bar", "ip_exceptions.0.ip", "fda1:a9bb:d292:ada6::/64"),
 					resource.TestCheckResourceAttr("ogo_shield_site.bar", "ip_exceptions.0.comment", "Home IPv6"),
+					resource.TestCheckResourceAttr("ogo_shield_site.bar", "blacklisted_ips.#", "1"),
+					resource.TestCheckResourceAttr("ogo_shield_site.bar", "blacklisted_ips.0.ip", "6.6.6.6/32"),
+					resource.TestCheckResourceAttr("ogo_shield_site.bar", "blacklisted_ips.0.comment", "Other attacker"),
 					resource.TestCheckResourceAttr("ogo_shield_site.bar", "log_export_enabled", "false"),
 					resource.TestCheckResourceAttr("ogo_shield_site.bar", "origin_mtls_enabled", "false"),
 					resource.TestCheckResourceAttr("ogo_shield_site.bar", "origin_scheme", "https"),

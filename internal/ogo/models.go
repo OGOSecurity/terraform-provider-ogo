@@ -29,6 +29,7 @@ type Site struct {
 	BlacklistedCountries      []string                   `json:"blacklistedCountries"`
 	BrainOverrides            map[string]float64         `json:"brainOverrides"`
 	IpExceptions              []IpException              `json:"ipExceptions,omitempty"`
+	BlacklistedIps            []IpException              `json:"blacklistedIps,omitempty"`
 	UrlExceptions             []UrlException             `json:"urlExceptions"`
 	RewriteRules              []RewriteRule              `json:"rewriteRules"`
 	Rules                     []Rule                     `json:"rules"`

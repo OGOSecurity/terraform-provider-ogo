@@ -66,6 +66,7 @@ type SiteResourceModel struct {
 	ActiveCustomerCertificate *ActiveCustomerCertificateModel `tfsdk:"active_customer_certificate"`
 	BlacklistedCountries      []types.String                  `tfsdk:"blacklisted_countries"`
 	IpExceptions              []IpExceptionModel              `tfsdk:"ip_exceptions"`
+	BlacklistedIps            []IpExceptionModel              `tfsdk:"blacklisted_ips"`
 	UrlExceptions             []UrlExceptionModel             `tfsdk:"url_exceptions"`
 	RewriteRules              []RewriteRuleModel              `tfsdk:"rewrite_rules"`
 	Rules                     []RuleModel                     `tfsdk:"rules"`
@@ -359,6 +360,34 @@ func (r *siteResource) Schema(_ context.Context, _ resource.SchemaRequest, resp 
 						"ip": schema.StringAttribute{
 							Required:    true,
 							Description: "IP address list never blocked by Ogo Shield.",
+						},
+						"comment": schema.StringAttribute{
+							Optional:    true,
+							Description: "Description associated with this IP list.",
+						},
+					},
+				},
+				Default: setdefault.StaticValue(
+					types.SetValueMust(
+						types.ObjectType{
+							AttrTypes: map[string]attr.Type{
+								"ip":      types.StringType,
+								"comment": types.StringType,
+							},
+						},
+						[]attr.Value{},
+					),
+				),
+			},
+			"blacklisted_ips": schema.SetNestedAttribute{
+				Optional:    true,
+				Computed:    true,
+				Description: "Blacklist mode for IPs. Requests from those IPs will always be blocked.",
+				NestedObject: schema.NestedAttributeObject{
+					Attributes: map[string]schema.Attribute{
+						"ip": schema.StringAttribute{
+							Required:    true,
+							Description: "IP address list always blocked by Ogo Shield.",
 						},
 						"comment": schema.StringAttribute{
 							Optional:    true,
@@ -673,6 +702,15 @@ func (r *siteResource) Create(ctx context.Context, req resource.CreateRequest, r
 		})
 	}
 
+	// Blacklisted IPs
+	s.BlacklistedIps = []ogosecurity.IpException{}
+	for _, ipException := range plan.BlacklistedIps {
+		s.BlacklistedIps = append(s.BlacklistedIps, ogosecurity.IpException{
+			Ip:      ipException.Ip.ValueString(),
+			Comment: ipException.Comment.ValueString(),
+		})
+	}
+
 	// Rewrite Rules
 	s.RewriteRules = []ogosecurity.RewriteRule{}
 	for _, rewrite := range plan.RewriteRules {
@@ -848,6 +886,15 @@ func (r *siteResource) Read(ctx context.Context, req resource.ReadRequest, resp 
 		})
 	}
 
+	// Blacklisted IPs
+	state.BlacklistedIps = []IpExceptionModel{}
+	for _, ipException := range site.BlacklistedIps {
+		state.BlacklistedIps = append(state.BlacklistedIps, IpExceptionModel{
+			Ip:      types.StringValue(ipException.Ip),
+			Comment: types.StringValue(ipException.Comment),
+		})
+	}
+
 	// Rewrite rules
 	state.RewriteRules = []RewriteRuleModel{}
 	for _, rewrite := range site.RewriteRules {
@@ -1014,6 +1061,15 @@ func (r *siteResource) Update(ctx context.Context, req resource.UpdateRequest, r
 		s.IpExceptions = append(s.IpExceptions, ogosecurity.IpException{
 			Ip:      wlip.Ip.ValueString(),
 			Comment: wlip.Comment.ValueString(),
+		})
+	}
+
+	// Blacklisted IPs
+	s.BlacklistedIps = []ogosecurity.IpException{}
+	for _, ipException := range plan.BlacklistedIps {
+		s.BlacklistedIps = append(s.BlacklistedIps, ogosecurity.IpException{
+			Ip:      ipException.Ip.ValueString(),
+			Comment: ipException.Comment.ValueString(),
 		})
 	}
 

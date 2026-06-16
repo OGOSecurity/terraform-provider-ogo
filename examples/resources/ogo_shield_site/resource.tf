@@ -84,4 +84,14 @@ resource "ogo_shield_site" "bar_example_com" {
       comment = "Home IPv6"
     },
   ]
+  blacklisted_ips = [
+    {
+      ip      = "1.2.3.4/28"
+      comment = "Attacker IPv4"
+    },
+    {
+      ip      = "fda1:a9bb:d292:1234::/64"
+      comment = "Attacker IPv6"
+    },
+  ]
 }

@@ -33,6 +33,11 @@ func TestAccSiteResource(t *testing.T) {
 		t.Errorf("OGO_CLUSTER_HOST6 must be set")
 	}
 
+	clusterEntrypointCdn := os.Getenv("OGO_CLUSTER_CDN_CNAME")
+	if clusterEntrypointCdn == "" {
+		t.Errorf("OGO_CLUSTER_CDN_CNAME must be set")
+	}
+
 	resource.Test(t, resource.TestCase{
 		ProtoV6ProviderFactories: testAccProtoV6ProviderFactories,
 		Steps: []resource.TestStep{
@@ -53,7 +58,7 @@ resource "ogo_shield_site" "foo" {
 					resource.TestCheckResourceAttr("ogo_shield_site.foo", "cache_enabled", "false"),
 					resource.TestCheckResourceAttr("ogo_shield_site.foo", "cluster_entrypoint_4", clusterEntrypoint4),
 					resource.TestCheckResourceAttr("ogo_shield_site.foo", "cluster_entrypoint_6", clusterEntrypoint6),
-					resource.TestCheckResourceAttr("ogo_shield_site.foo", "cluster_entrypoint_cdn", "cl-gla36e56b1.maps.cdn.orange.com"),
+					resource.TestCheckResourceAttr("ogo_shield_site.foo", "cluster_entrypoint_cdn", clusterEntrypointCdn),
 					resource.TestCheckResourceAttr("ogo_shield_site.foo", "cluster_uid", clusterUid),
 					resource.TestCheckResourceAttr("ogo_shield_site.foo", "domain_name", "foo.example.com"),
 					resource.TestCheckResourceAttr("ogo_shield_site.foo", "force_https", "false"),
@@ -219,7 +224,7 @@ resource "ogo_shield_site" "bar" {
 					resource.TestCheckResourceAttr("ogo_shield_site.bar", "cdn_status", "ACTIVATION_IN_PROGRESS"),
 					resource.TestCheckResourceAttr("ogo_shield_site.bar", "cluster_entrypoint_4", clusterEntrypoint4),
 					resource.TestCheckResourceAttr("ogo_shield_site.bar", "cluster_entrypoint_6", clusterEntrypoint6),
-					resource.TestCheckResourceAttr("ogo_shield_site.bar", "cluster_entrypoint_cdn", "cl-gla36e56b1.maps.cdn.orange.com"),
+					resource.TestCheckResourceAttr("ogo_shield_site.bar", "cluster_entrypoint_cdn", clusterEntrypointCdn),
 					resource.TestCheckResourceAttr("ogo_shield_site.bar", "cluster_uid", clusterUid),
 					resource.TestCheckResourceAttr("ogo_shield_site.bar", "domain_name", "bar.example.com"),
 					resource.TestCheckResourceAttr("ogo_shield_site.bar", "force_https", "false"),

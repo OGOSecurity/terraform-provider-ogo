@@ -52,14 +52,16 @@ resource "ogo_shield_site" "bar_example_com" {
   ]
   rules = [
     {
-      comment         = "Admin from office"
-      paths           = ["/admin", "/wp-admin"]
-      whitelisted_ips = ["fded:b552:6f7e:fc6f::/64", "10.10.9.0/24"]
+      comment        = "Admin from office"
+      paths          = ["/admin", "/wp-admin"]
+      default_policy = "allow"
+      ip_exceptions  = ["fded:b552:6f7e:fc6f::/64", "10.10.9.0/24"]
     },
     {
-      comment         = "Monitoring from office"
-      paths           = ["/monitor"]
-      whitelisted_ips = ["10.10.10.1/32"]
+      comment        = "Monitoring from office"
+      paths          = ["/monitor"]
+      default_policy = "deny"
+      ip_exceptions  = ["10.10.10.1/32"]
     }
   ]
   url_exceptions = [

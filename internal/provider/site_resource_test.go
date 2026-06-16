@@ -170,14 +170,16 @@ resource "ogo_shield_site" "bar" {
   ]
   rules = [
     {
-      comment         = "Admin from office"
-      paths           = ["/admin", "/wp-admin"]
-      whitelisted_ips = ["fded:b552:6f7e:fc6f::/64", "10.10.9.0/24"]
+      comment        = "Admin from office"
+      paths          = ["/admin", "/wp-admin"]
+      default_policy = "allow"
+      ip_exceptions  = ["fded:b552:6f7e:fc6f::/64", "10.10.9.0/24"]
     },
     {
-      comment         = "Monitoring from office"
-      paths           = ["/monitor"]
-      whitelisted_ips = ["10.10.10.1/32"]
+      comment        = "Monitoring from office"
+      paths          = ["/monitor"]
+      default_policy = "deny"
+      ip_exceptions  = ["10.10.10.1/32"]
     }
   ]
   url_exceptions = [
@@ -234,12 +236,19 @@ resource "ogo_shield_site" "bar" {
 					resource.TestCheckResourceAttr("ogo_shield_site.bar", "rewrite_rules.1.rewrite_source", "^/from"),
 					resource.TestCheckResourceAttr("ogo_shield_site.bar", "rewrite_rules.1.rewrite_destination", "/to"),
 					resource.TestCheckResourceAttr("ogo_shield_site.bar", "rules.0.comment", "Admin from office"),
-					resource.TestCheckResourceAttr("ogo_shield_site.bar", "rules.0.paths.0", "/admin"),
-					resource.TestCheckResourceAttr("ogo_shield_site.bar", "rules.0.paths.1", "/wp-admin"),
-					resource.TestCheckResourceAttr("ogo_shield_site.bar", "rules.0.whitelisted_ips.#", "2"),
+					resource.TestCheckResourceAttr("ogo_shield_site.bar", "rules.0.paths.#", "2"),
+					resource.TestCheckTypeSetElemAttr("ogo_shield_site.bar", "rules.0.paths.*", "/admin"),
+					resource.TestCheckTypeSetElemAttr("ogo_shield_site.bar", "rules.0.paths.*", "/wp-admin"),
+					resource.TestCheckResourceAttr("ogo_shield_site.bar", "rules.0.default_policy", "allow"),
+					resource.TestCheckResourceAttr("ogo_shield_site.bar", "rules.0.ip_exceptions.#", "2"),
+					resource.TestCheckTypeSetElemAttr("ogo_shield_site.bar", "rules.0.ip_exceptions.*", "fded:b552:6f7e:fc6f::/64"),
+					resource.TestCheckTypeSetElemAttr("ogo_shield_site.bar", "rules.0.ip_exceptions.*", "10.10.9.0/24"),
 					resource.TestCheckResourceAttr("ogo_shield_site.bar", "rules.1.comment", "Monitoring from office"),
-					resource.TestCheckResourceAttr("ogo_shield_site.bar", "rules.1.paths.0", "/monitor"),
-					resource.TestCheckResourceAttr("ogo_shield_site.bar", "rules.1.whitelisted_ips.0", "10.10.10.1/32"),
+					resource.TestCheckResourceAttr("ogo_shield_site.bar", "rules.1.paths.#", "1"),
+					resource.TestCheckTypeSetElemAttr("ogo_shield_site.bar", "rules.1.paths.*", "/monitor"),
+					resource.TestCheckResourceAttr("ogo_shield_site.bar", "rules.1.default_policy", "deny"),
+					resource.TestCheckResourceAttr("ogo_shield_site.bar", "rules.1.ip_exceptions.#", "1"),
+					resource.TestCheckTypeSetElemAttr("ogo_shield_site.bar", "rules.1.ip_exceptions.*", "10.10.10.1/32"),
 					resource.TestCheckResourceAttr("ogo_shield_site.bar", "status", "CREATED"),
 					resource.TestCheckResourceAttr("ogo_shield_site.bar", "tags.#", "2"),
 					resource.TestCheckTypeSetElemAttr("ogo_shield_site.bar", "tags.*", "app"),
@@ -300,12 +309,14 @@ resource "ogo_shield_site" "bar" {
     {
       comment         = "Admin from office"
       paths           = ["/admin", "/wp-admin"]
-      whitelisted_ips = ["fded:b552:6f7e:fc6f::/64", "10.10.9.0/24"]
+      default_policy = "deny"
+      ip_exceptions = ["fded:b552:6f7e:fc6f::/64", "10.10.9.0/24"]
     },
     {
       comment         = "Monitoring from internal"
       paths           = ["/health"]
-      whitelisted_ips = ["10.10.10.10/32"]
+      default_policy = "allow"
+      ip_exceptions = ["10.10.10.10/32"]
     }
   ]
   url_exceptions = [
@@ -357,12 +368,19 @@ resource "ogo_shield_site" "bar" {
 					resource.TestCheckResourceAttr("ogo_shield_site.bar", "rewrite_rules.1.rewrite_source", "^/informations"),
 					resource.TestCheckResourceAttr("ogo_shield_site.bar", "rewrite_rules.1.rewrite_destination", "/contacts"),
 					resource.TestCheckResourceAttr("ogo_shield_site.bar", "rules.0.comment", "Admin from office"),
-					resource.TestCheckResourceAttr("ogo_shield_site.bar", "rules.0.paths.0", "/admin"),
-					resource.TestCheckResourceAttr("ogo_shield_site.bar", "rules.0.paths.1", "/wp-admin"),
-					resource.TestCheckResourceAttr("ogo_shield_site.bar", "rules.0.whitelisted_ips.#", "2"),
+					resource.TestCheckResourceAttr("ogo_shield_site.bar", "rules.0.paths.#", "2"),
+					resource.TestCheckTypeSetElemAttr("ogo_shield_site.bar", "rules.0.paths.*", "/admin"),
+					resource.TestCheckTypeSetElemAttr("ogo_shield_site.bar", "rules.0.paths.*", "/wp-admin"),
+					resource.TestCheckResourceAttr("ogo_shield_site.bar", "rules.0.default_policy", "deny"),
+					resource.TestCheckResourceAttr("ogo_shield_site.bar", "rules.0.ip_exceptions.#", "2"),
+					resource.TestCheckTypeSetElemAttr("ogo_shield_site.bar", "rules.0.ip_exceptions.*", "fded:b552:6f7e:fc6f::/64"),
+					resource.TestCheckTypeSetElemAttr("ogo_shield_site.bar", "rules.0.ip_exceptions.*", "10.10.9.0/24"),
 					resource.TestCheckResourceAttr("ogo_shield_site.bar", "rules.1.comment", "Monitoring from internal"),
-					resource.TestCheckResourceAttr("ogo_shield_site.bar", "rules.1.paths.0", "/health"),
-					resource.TestCheckResourceAttr("ogo_shield_site.bar", "rules.1.whitelisted_ips.0", "10.10.10.10/32"),
+					resource.TestCheckResourceAttr("ogo_shield_site.bar", "rules.1.paths.#", "1"),
+					resource.TestCheckTypeSetElemAttr("ogo_shield_site.bar", "rules.1.paths.*", "/health"),
+					resource.TestCheckResourceAttr("ogo_shield_site.bar", "rules.1.default_policy", "allow"),
+					resource.TestCheckResourceAttr("ogo_shield_site.bar", "rules.1.ip_exceptions.#", "1"),
+					resource.TestCheckTypeSetElemAttr("ogo_shield_site.bar", "rules.1.ip_exceptions.*", "10.10.10.10/32"),
 					resource.TestCheckResourceAttr("ogo_shield_site.bar", "tags.#", "3"),
 					resource.TestCheckTypeSetElemAttr("ogo_shield_site.bar", "tags.*", "app"),
 					resource.TestCheckTypeSetElemAttr("ogo_shield_site.bar", "tags.*", "prod"),

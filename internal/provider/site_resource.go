@@ -90,12 +90,13 @@ type RewriteRuleModel struct {
 }
 
 type RuleModel struct {
-	Active         types.Bool     `tfsdk:"active"`
-	Action         types.String   `tfsdk:"action"`
-	Cache          types.Bool     `tfsdk:"cache"`
-	Comment        types.String   `tfsdk:"comment"`
-	Paths          []types.String `tfsdk:"paths"`
-	WhitelistedIps []types.String `tfsdk:"whitelisted_ips"`
+	Active        types.Bool     `tfsdk:"active"`
+	Action        types.String   `tfsdk:"action"`
+	Cache         types.Bool     `tfsdk:"cache"`
+	Comment       types.String   `tfsdk:"comment"`
+	Paths         []types.String `tfsdk:"paths"`
+	DefaultPolicy types.String   `tfsdk:"default_policy"`
+	IpExceptions  []types.String `tfsdk:"ip_exceptions"`
 }
 
 type UrlExceptionModel struct {
@@ -455,9 +456,15 @@ func (r *siteResource) Schema(_ context.Context, _ resource.SchemaRequest, resp 
 							Description: "List of URL paths for which the rule is applied.",
 							ElementType: types.StringType,
 						},
-						"whitelisted_ips": schema.SetAttribute{
+						"default_policy": schema.StringAttribute{
+							Required: true,
+							Description: "Default IP policy. Supported values:\n" +
+								"  * **allow**: allow request for all IPs, except those listed in ip_exceptions.\n" +
+								"  * **deny**: deny request for all IPs, except those listed in ip_exceptions.",
+						},
+						"ip_exceptions": schema.SetAttribute{
 							Required:    true,
-							Description: "Authorized IP addresses list.",
+							Description: "IP addresses exceptions list.",
 							ElementType: types.StringType,
 						},
 					},
@@ -466,12 +473,13 @@ func (r *siteResource) Schema(_ context.Context, _ resource.SchemaRequest, resp 
 					types.ListValueMust(
 						types.ObjectType{
 							AttrTypes: map[string]attr.Type{
-								"active":          types.BoolType,
-								"action":          types.StringType,
-								"cache":           types.BoolType,
-								"comment":         types.StringType,
-								"paths":           types.SetType{ElemType: types.StringType},
-								"whitelisted_ips": types.SetType{ElemType: types.StringType},
+								"active":         types.BoolType,
+								"action":         types.StringType,
+								"cache":          types.BoolType,
+								"comment":        types.StringType,
+								"paths":          types.SetType{ElemType: types.StringType},
+								"default_policy": types.StringType,
+								"ip_exceptions":  types.SetType{ElemType: types.StringType},
 							},
 						},
 						[]attr.Value{},
@@ -680,20 +688,21 @@ func (r *siteResource) Create(ctx context.Context, req resource.CreateRequest, r
 	s.Rules = []ogosecurity.Rule{}
 	for _, rule := range plan.Rules {
 		r := ogosecurity.Rule{
-			Active:         rule.Active.ValueBool(),
-			Action:         rule.Action.ValueString(),
-			Cache:          rule.Cache.ValueBool(),
-			Comment:        rule.Comment.ValueString(),
-			Paths:          []string{},
-			WhitelistedIps: []string{},
+			Active:        rule.Active.ValueBool(),
+			Action:        rule.Action.ValueString(),
+			Cache:         rule.Cache.ValueBool(),
+			Comment:       rule.Comment.ValueString(),
+			Paths:         []string{},
+			DefaultPolicy: rule.DefaultPolicy.ValueString(),
+			IpExceptions:  []string{},
 		}
 
 		for _, path := range rule.Paths {
 			r.Paths = append(r.Paths, path.ValueString())
 		}
 
-		for _, ip := range rule.WhitelistedIps {
-			r.WhitelistedIps = append(r.WhitelistedIps, ip.ValueString())
+		for _, ip := range rule.IpExceptions {
+			r.IpExceptions = append(r.IpExceptions, ip.ValueString())
 		}
 
 		s.Rules = append(s.Rules, r)
@@ -854,20 +863,21 @@ func (r *siteResource) Read(ctx context.Context, req resource.ReadRequest, resp 
 	state.Rules = []RuleModel{}
 	for _, rule := range site.Rules {
 		r := RuleModel{
-			Active:         types.BoolValue(rule.Active),
-			Action:         types.StringValue(rule.Action),
-			Cache:          types.BoolValue(rule.Cache),
-			Comment:        types.StringValue(rule.Comment),
-			Paths:          []types.String{},
-			WhitelistedIps: []types.String{},
+			Active:        types.BoolValue(rule.Active),
+			Action:        types.StringValue(rule.Action),
+			Cache:         types.BoolValue(rule.Cache),
+			Comment:       types.StringValue(rule.Comment),
+			Paths:         []types.String{},
+			DefaultPolicy: types.StringValue(rule.DefaultPolicy),
+			IpExceptions:  []types.String{},
 		}
 
 		for _, path := range rule.Paths {
 			r.Paths = append(r.Paths, types.StringValue(path))
 		}
 
-		for _, ip := range rule.WhitelistedIps {
-			r.WhitelistedIps = append(r.WhitelistedIps, types.StringValue(ip))
+		for _, ip := range rule.IpExceptions {
+			r.IpExceptions = append(r.IpExceptions, types.StringValue(ip))
 		}
 
 		state.Rules = append(state.Rules, r)
@@ -1022,20 +1032,21 @@ func (r *siteResource) Update(ctx context.Context, req resource.UpdateRequest, r
 	s.Rules = []ogosecurity.Rule{}
 	for _, rule := range plan.Rules {
 		r := ogosecurity.Rule{
-			Active:         rule.Active.ValueBool(),
-			Action:         rule.Action.ValueString(),
-			Cache:          rule.Cache.ValueBool(),
-			Comment:        rule.Comment.ValueString(),
-			Paths:          []string{},
-			WhitelistedIps: []string{},
+			Active:        rule.Active.ValueBool(),
+			Action:        rule.Action.ValueString(),
+			Cache:         rule.Cache.ValueBool(),
+			Comment:       rule.Comment.ValueString(),
+			Paths:         []string{},
+			DefaultPolicy: rule.DefaultPolicy.ValueString(),
+			IpExceptions:  []string{},
 		}
 
 		for _, path := range rule.Paths {
 			r.Paths = append(r.Paths, path.ValueString())
 		}
 
-		for _, ip := range rule.WhitelistedIps {
-			r.WhitelistedIps = append(r.WhitelistedIps, ip.ValueString())
+		for _, ip := range rule.IpExceptions {
+			r.IpExceptions = append(r.IpExceptions, ip.ValueString())
 		}
 
 		s.Rules = append(s.Rules, r)

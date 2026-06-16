@@ -53,12 +53,13 @@ type RewriteRule struct {
 }
 
 type Rule struct {
-	Active         bool     `json:"active"`
-	Action         string   `json:"action"`
-	Cache          bool     `json:"cache"`
-	Comment        string   `json:"comment"`
-	Paths          []string `json:"paths"`
-	WhitelistedIps []string `json:"whitelistedIps"`
+	Active        bool     `json:"active"`
+	Action        string   `json:"action"`
+	Cache         bool     `json:"cache"`
+	Comment       string   `json:"comment"`
+	Paths         []string `json:"paths"`
+	DefaultPolicy string   `json:"defaultPolicy"`
+	IpExceptions  []string `json:"ipExceptions"`
 }
 
 type IpException struct {

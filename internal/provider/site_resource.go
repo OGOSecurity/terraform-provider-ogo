@@ -16,6 +16,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework-validators/int32validator"
 	"github.com/hashicorp/terraform-plugin-framework-validators/stringvalidator"
 	"github.com/hashicorp/terraform-plugin-framework/attr"
+	"github.com/hashicorp/terraform-plugin-framework/diag"
 	"github.com/hashicorp/terraform-plugin-framework/path"
 	"github.com/hashicorp/terraform-plugin-framework/resource"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema"
@@ -27,6 +28,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/stringdefault"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/stringplanmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/schema/validator"
+	"github.com/hashicorp/terraform-plugin-framework/tfsdk"
 	"github.com/hashicorp/terraform-plugin-framework/types"
 )
 
@@ -592,205 +594,7 @@ func (r *siteResource) Configure(_ context.Context, req resource.ConfigureReques
 
 // Create creates the resource and sets the initial Terraform state.
 func (r *siteResource) Create(ctx context.Context, req resource.CreateRequest, resp *resource.CreateResponse) {
-	// Retrieve values from plan
-	var plan SiteResourceModel
-	diags := req.Plan.Get(ctx, &plan)
-	resp.Diagnostics.Append(diags...)
-	if resp.Diagnostics.HasError() {
-		return
-	}
-
-	// Create new site
-	var tlsOpt *ogosecurity.TlsOptions
-	s := ogosecurity.Site{
-		DomainName: plan.DomainName.ValueString(),
-		Cluster: ogosecurity.Cluster{
-			Uid: plan.ClusterUid.ValueString(),
-		},
-		OriginServer:         plan.OriginServer.ValueString(),
-		OriginScheme:         plan.OriginScheme.ValueString(),
-		OriginMtlsEnabled:    plan.OriginMtlsEnabled.ValueBool(),
-		OriginSkipCertVerify: plan.OriginSkipCertVerify.ValueBool(),
-		RemoveXForwarded:     plan.RemoveXForwarded.ValueBool(),
-		ForceHttps:           plan.ForceHttps.ValueBool(),
-		AuditMode:            plan.AuditMode.ValueBool(),
-		PassthroughMode:      plan.PassthroughMode.ValueBool(),
-		Hsts:                 plan.Hsts.ValueString(),
-		LogExportEnabled:     plan.LogExportEnabled.ValueBool(),
-		CacheEnabled:         plan.CacheEnabled.ValueBool(),
-		Status:               plan.Status.ValueString(),
-		Cdn:                  plan.Cdn.ValueStringPointer(),
-		OriginPort:           plan.OriginPort.ValueInt32Pointer(),
-		PassTlsClientCert:    plan.PassTlsClientCert.ValueString(),
-		TlsOptions:           tlsOpt,
-	}
-
-	// Certificate
-	if plan.ActiveCustomerCertificate != nil {
-		if plan.ActiveCustomerCertificate.P12File.ValueString() != "" &&
-			plan.ActiveCustomerCertificate.P12Content64.ValueString() != "" {
-			resp.Diagnostics.AddError(
-				"attribute conflicts in active_customer_certificate",
-				"p12_file and p12_content64 attribute can't be used at same time",
-			)
-			return
-		}
-
-		p12_content64 := ""
-		if plan.ActiveCustomerCertificate.P12File.ValueString() != "" {
-			p12Data, err := os.ReadFile(plan.ActiveCustomerCertificate.P12File.ValueString())
-			if err != nil {
-				resp.Diagnostics.AddError(
-					"failed to read P12/PFX file",
-					"Could not read P12/PFX file, unexpected error: "+err.Error(),
-				)
-				return
-			}
-			p12_content64 = base64.StdEncoding.EncodeToString(p12Data)
-		} else if plan.ActiveCustomerCertificate.P12Content64.ValueString() != "" {
-			p12_content64 = plan.ActiveCustomerCertificate.P12Content64.ValueString()
-		}
-
-		s.ActiveCustomerCertificate = &ogosecurity.ActiveCustomerCertificate{
-			P12: ogosecurity.CertificateP12{
-				Data:     p12_content64,
-				Password: plan.ActiveCustomerCertificate.P12Password.ValueString(),
-			},
-		}
-	}
-
-	// Contract
-	if plan.ContractNumber.ValueString() != "" {
-		s.Contract = &ogosecurity.Contract{
-			Number: plan.ContractNumber.ValueString(),
-		}
-	}
-
-	// TLS Options
-	if plan.TlsOptionsUid.ValueString() != "" {
-		s.TlsOptions = &ogosecurity.TlsOptions{
-			Uid: plan.TlsOptionsUid.ValueString(),
-		}
-	}
-
-	// Blacklist Countries
-	s.BlacklistedCountries = []string{}
-	for _, country := range plan.BlacklistedCountries {
-		s.BlacklistedCountries = append(s.BlacklistedCountries, country.ValueString())
-	}
-
-	// Brain parameters overrides
-	s.BrainOverrides = make(map[string]float64)
-	for brainParam, brainVal := range plan.BrainOverrides.Elements() {
-		val, err := strconv.ParseFloat(brainVal.String(), 64)
-		if err != nil {
-			resp.Diagnostics.AddError(
-				"Error updating site",
-				"Invalid brain parameter float value, "+brainVal.String()+" unexpected error: "+err.Error(),
-			)
-			return
-		}
-		s.BrainOverrides[brainParam] = val
-	}
-
-	// IP Exceptions
-	s.IpExceptions = []ogosecurity.IpException{}
-	for _, wlip := range plan.IpExceptions {
-		s.IpExceptions = append(s.IpExceptions, ogosecurity.IpException{
-			Ip:      wlip.Ip.ValueString(),
-			Comment: wlip.Comment.ValueString(),
-		})
-	}
-
-	// Blacklisted IPs
-	s.BlacklistedIps = []ogosecurity.IpException{}
-	for _, ipException := range plan.BlacklistedIps {
-		s.BlacklistedIps = append(s.BlacklistedIps, ogosecurity.IpException{
-			Ip:      ipException.Ip.ValueString(),
-			Comment: ipException.Comment.ValueString(),
-		})
-	}
-
-	// Rewrite Rules
-	s.RewriteRules = []ogosecurity.RewriteRule{}
-	for _, rewrite := range plan.RewriteRules {
-		s.RewriteRules = append(s.RewriteRules, ogosecurity.RewriteRule{
-			Active:             rewrite.Active.ValueBool(),
-			Comment:            rewrite.Comment.ValueString(),
-			RewriteSource:      rewrite.RewriteSource.ValueString(),
-			RewriteDestination: rewrite.RewriteDestination.ValueString(),
-		})
-	}
-
-	// Rules access
-	s.Rules = []ogosecurity.Rule{}
-	for _, rule := range plan.Rules {
-		r := ogosecurity.Rule{
-			Active:        rule.Active.ValueBool(),
-			Action:        rule.Action.ValueString(),
-			Cache:         rule.Cache.ValueBool(),
-			Comment:       rule.Comment.ValueString(),
-			Paths:         []string{},
-			DefaultPolicy: rule.DefaultPolicy.ValueString(),
-			IpExceptions:  []string{},
-		}
-
-		for _, path := range rule.Paths {
-			r.Paths = append(r.Paths, path.ValueString())
-		}
-
-		for _, ip := range rule.IpExceptions {
-			r.IpExceptions = append(r.IpExceptions, ip.ValueString())
-		}
-
-		s.Rules = append(s.Rules, r)
-	}
-
-	// URL Exceptions
-	s.UrlExceptions = []ogosecurity.UrlException{}
-	for _, url := range plan.UrlExceptions {
-		s.UrlExceptions = append(s.UrlExceptions, ogosecurity.UrlException{
-			Path:    url.Path.ValueString(),
-			Comment: url.Comment.ValueString(),
-		})
-	}
-
-	// Tags
-	s.Tags = []string{}
-	for _, tag := range plan.Tags {
-		s.Tags = append(s.Tags, tag.ValueString())
-	}
-
-	site, err := r.client.CreateSite(s)
-	if err != nil {
-		resp.Diagnostics.AddError(
-			"Error creating site",
-			"Could not create site, unexpected error: "+err.Error(),
-		)
-		return
-	}
-
-	// Map response body to schema and populate Computed attribute values
-	plan.ClusterEntrypoint4 = types.StringValue(site.Cluster.Entrypoint4)
-	plan.ClusterEntrypoint6 = types.StringValue(site.Cluster.Entrypoint6)
-	if plan.ActiveCustomerCertificate != nil {
-		plan.ActiveCustomerCertificate.Cn = types.StringValue(site.ActiveCustomerCertificate.Cn)
-		plan.ActiveCustomerCertificate.ExpiredAt = types.StringValue(site.ActiveCustomerCertificate.ExpiredAt)
-		plan.ActiveCustomerCertificate.Hash = types.StringValue(site.ActiveCustomerCertificate.Hash)
-	}
-	if plan.Cdn.String() != "" {
-		plan.ClusterEntrypointCdn = types.StringValue(site.Cluster.EntrypointCdn)
-		plan.CdnStatus = types.StringPointerValue(site.CdnStatus)
-	}
-	plan.Status = types.StringValue(site.Status)
-	plan.LastUpdated = types.StringValue(time.Now().Format(time.RFC850))
-
-	// Set state to fully populated data
-	diags = resp.State.Set(ctx, plan)
-	resp.Diagnostics.Append(diags...)
-	if resp.Diagnostics.HasError() {
-		return
-	}
+	syncSite(ctx, &req.Plan, &resp.Diagnostics, &resp.State, "create", r.client.CreateSite)
 }
 
 // Read refreshes the Terraform state with the latest data.
@@ -955,15 +759,45 @@ func (r *siteResource) Read(ctx context.Context, req resource.ReadRequest, resp 
 
 // Update updates the resource and sets the updated Terraform state on success.
 func (r *siteResource) Update(ctx context.Context, req resource.UpdateRequest, resp *resource.UpdateResponse) {
+	syncSite(ctx, &req.Plan, &resp.Diagnostics, &resp.State, "update", r.client.UpdateSite)
+}
+
+type syncFunc = func(site ogosecurity.Site) (*ogosecurity.Site, error)
+
+func syncSite(ctx context.Context, reqPlan *tfsdk.Plan, respDiagnostics *diag.Diagnostics, respState *tfsdk.State, opName string, syncFn syncFunc) {
 	// Retrieve values from plan
 	var plan SiteResourceModel
-	diags := req.Plan.Get(ctx, &plan)
-	resp.Diagnostics.Append(diags...)
-	if resp.Diagnostics.HasError() {
+	diags := reqPlan.Get(ctx, &plan)
+	respDiagnostics.Append(diags...)
+	if diags.HasError() {
 		return
 	}
 
-	// Create new site
+	ogoSite := toOgoSite(&plan, respDiagnostics)
+	if ogoSite == nil {
+		return
+	}
+
+	site, err := syncFn(*ogoSite)
+	if err != nil {
+		respDiagnostics.AddError(
+			"Error "+opName+" site",
+			"Could not "+opName+" site, unexpected error: "+err.Error(),
+		)
+		return
+	}
+
+	updatePlan(&plan, site)
+
+	// Set state to fully populated data
+	diags = respState.Set(ctx, plan)
+	respDiagnostics.Append(diags...)
+	if respDiagnostics.HasError() {
+		return
+	}
+}
+
+func toOgoSite(plan *SiteResourceModel, diagnostics *diag.Diagnostics) *ogosecurity.Site {
 	var tlsOpt *ogosecurity.TlsOptions
 	s := ogosecurity.Site{
 		DomainName: plan.DomainName.ValueString(),
@@ -986,33 +820,36 @@ func (r *siteResource) Update(ctx context.Context, req resource.UpdateRequest, r
 		OriginPort:           plan.OriginPort.ValueInt32Pointer(),
 		PassTlsClientCert:    plan.PassTlsClientCert.ValueString(),
 		TlsOptions:           tlsOpt,
+		IpExceptions:         toIpExceptions(plan.IpExceptions),
+		BlacklistedIps:       toIpExceptions(plan.BlacklistedIps),
 	}
 
 	// Certificate
 	if plan.ActiveCustomerCertificate != nil {
 		if plan.ActiveCustomerCertificate.P12File.ValueString() != "" &&
 			plan.ActiveCustomerCertificate.P12Content64.ValueString() != "" {
-			resp.Diagnostics.AddError(
+			diagnostics.AddError(
 				"attribute conflicts in active_customer_certificate",
 				"p12_file and p12_content64 attribute can't be used at same time",
 			)
-			return
+			return nil
 		}
 
 		p12_content64 := ""
 		if plan.ActiveCustomerCertificate.P12File.ValueString() != "" {
 			p12Data, err := os.ReadFile(plan.ActiveCustomerCertificate.P12File.ValueString())
 			if err != nil {
-				resp.Diagnostics.AddError(
-					"failed to read certificate",
-					"Could not read certificate file, unexpected error: "+err.Error(),
+				diagnostics.AddError(
+					"failed to read P12/PFX file",
+					"Could not read P12/PFX file, unexpected error: "+err.Error(),
 				)
-				return
+				return nil
 			}
 			p12_content64 = base64.StdEncoding.EncodeToString(p12Data)
 		} else if plan.ActiveCustomerCertificate.P12Content64.ValueString() != "" {
 			p12_content64 = plan.ActiveCustomerCertificate.P12Content64.ValueString()
 		}
+
 		s.ActiveCustomerCertificate = &ogosecurity.ActiveCustomerCertificate{
 			P12: ogosecurity.CertificateP12{
 				Data:     p12_content64,
@@ -1046,31 +883,13 @@ func (r *siteResource) Update(ctx context.Context, req resource.UpdateRequest, r
 	for brainParam, brainVal := range plan.BrainOverrides.Elements() {
 		val, err := strconv.ParseFloat(brainVal.String(), 64)
 		if err != nil {
-			resp.Diagnostics.AddError(
+			diagnostics.AddError(
 				"Error updating site",
 				"Invalid brain parameter float value, "+brainVal.String()+" unexpected error: "+err.Error(),
 			)
-			return
+			return nil
 		}
 		s.BrainOverrides[brainParam] = val
-	}
-
-	// IP Exceptions
-	s.IpExceptions = []ogosecurity.IpException{}
-	for _, wlip := range plan.IpExceptions {
-		s.IpExceptions = append(s.IpExceptions, ogosecurity.IpException{
-			Ip:      wlip.Ip.ValueString(),
-			Comment: wlip.Comment.ValueString(),
-		})
-	}
-
-	// Blacklisted IPs
-	s.BlacklistedIps = []ogosecurity.IpException{}
-	for _, ipException := range plan.BlacklistedIps {
-		s.BlacklistedIps = append(s.BlacklistedIps, ogosecurity.IpException{
-			Ip:      ipException.Ip.ValueString(),
-			Comment: ipException.Comment.ValueString(),
-		})
 	}
 
 	// Rewrite Rules
@@ -1122,16 +941,10 @@ func (r *siteResource) Update(ctx context.Context, req resource.UpdateRequest, r
 	for _, tag := range plan.Tags {
 		s.Tags = append(s.Tags, tag.ValueString())
 	}
+	return &s
+}
 
-	site, err := r.client.UpdateSite(s)
-	if err != nil {
-		resp.Diagnostics.AddError(
-			"Error updating site",
-			"Could not update site, unexpected error: "+err.Error(),
-		)
-		return
-	}
-
+func updatePlan(plan *SiteResourceModel, site *ogosecurity.Site) {
 	// Map response body to schema and populate Computed attribute values
 	plan.ClusterEntrypoint4 = types.StringValue(site.Cluster.Entrypoint4)
 	plan.ClusterEntrypoint6 = types.StringValue(site.Cluster.Entrypoint6)
@@ -1146,13 +959,6 @@ func (r *siteResource) Update(ctx context.Context, req resource.UpdateRequest, r
 	}
 	plan.Status = types.StringValue(site.Status)
 	plan.LastUpdated = types.StringValue(time.Now().Format(time.RFC850))
-
-	// Set state to fully populated data
-	diags = resp.State.Set(ctx, plan)
-	resp.Diagnostics.Append(diags...)
-	if resp.Diagnostics.HasError() {
-		return
-	}
 }
 
 // Delete deletes the resource and removes the Terraform state on success.
@@ -1179,4 +985,15 @@ func (r *siteResource) Delete(ctx context.Context, req resource.DeleteRequest, r
 func (r *siteResource) ImportState(ctx context.Context, req resource.ImportStateRequest, resp *resource.ImportStateResponse) {
 	// Retrieve import domain name and save to name attribute
 	resource.ImportStatePassthroughID(ctx, path.Root("domain_name"), req, resp)
+}
+
+func toIpExceptions(ipExceptionModels []IpExceptionModel) []ogosecurity.IpException {
+	var ipExceptions = []ogosecurity.IpException{}
+	for _, ipExceptionModel := range ipExceptionModels {
+		ipExceptions = append(ipExceptions, ogosecurity.IpException{
+			Ip:      ipExceptionModel.Ip.ValueString(),
+			Comment: ipExceptionModel.Comment.ValueString(),
+		})
+	}
+	return ipExceptions
 }

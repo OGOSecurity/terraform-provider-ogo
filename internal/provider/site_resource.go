@@ -41,39 +41,43 @@ var (
 
 // SiteResourceModel maps the resource schema data.
 type SiteResourceModel struct {
-	DomainName                types.String                    `tfsdk:"domain_name"`
-	ClusterUid                types.String                    `tfsdk:"cluster_uid"`
-	ClusterEntrypoint4        types.String                    `tfsdk:"cluster_entrypoint_4"`
-	ClusterEntrypoint6        types.String                    `tfsdk:"cluster_entrypoint_6"`
-	ClusterEntrypointCdn      types.String                    `tfsdk:"cluster_entrypoint_cdn"`
-	ContractNumber            types.String                    `tfsdk:"contract_number"`
-	OriginServer              types.String                    `tfsdk:"origin_server"`
-	OriginScheme              types.String                    `tfsdk:"origin_scheme"`
-	OriginPort                types.Int32                     `tfsdk:"origin_port"`
-	OriginSkipCertVerify      types.Bool                      `tfsdk:"origin_skip_cert_verify"`
-	OriginMtlsEnabled         types.Bool                      `tfsdk:"origin_mtls_enabled"`
-	RemoveXForwarded          types.Bool                      `tfsdk:"remove_xforwarded"`
-	LogExportEnabled          types.Bool                      `tfsdk:"log_export_enabled"`
-	CacheEnabled              types.Bool                      `tfsdk:"cache_enabled"`
-	Status                    types.String                    `tfsdk:"status"`
-	Cdn                       types.String                    `tfsdk:"cdn"`
-	CdnStatus                 types.String                    `tfsdk:"cdn_status"`
-	ForceHttps                types.Bool                      `tfsdk:"force_https"`
-	AuditMode                 types.Bool                      `tfsdk:"audit_mode"`
-	PassthroughMode           types.Bool                      `tfsdk:"passthrough_mode"`
-	Hsts                      types.String                    `tfsdk:"hsts"`
-	PassTlsClientCert         types.String                    `tfsdk:"pass_tls_client_cert"`
-	TlsOptionsUid             types.String                    `tfsdk:"tlsoptions_uid"`
-	BrainOverrides            types.Map                       `tfsdk:"brain_overrides"`
-	ActiveCustomerCertificate *ActiveCustomerCertificateModel `tfsdk:"active_customer_certificate"`
-	BlacklistedCountries      []types.String                  `tfsdk:"blacklisted_countries"`
-	IpExceptions              []IpExceptionModel              `tfsdk:"ip_exceptions"`
-	BlacklistedIps            []IpExceptionModel              `tfsdk:"blacklisted_ips"`
-	UrlExceptions             []UrlExceptionModel             `tfsdk:"url_exceptions"`
-	RewriteRules              []RewriteRuleModel              `tfsdk:"rewrite_rules"`
-	Rules                     []RuleModel                     `tfsdk:"rules"`
-	Tags                      []types.String                  `tfsdk:"tags"`
-	LastUpdated               types.String                    `tfsdk:"last_updated"`
+	DomainName                    types.String                    `tfsdk:"domain_name"`
+	ClusterUid                    types.String                    `tfsdk:"cluster_uid"`
+	ClusterEntrypoint4            types.String                    `tfsdk:"cluster_entrypoint_4"`
+	ClusterEntrypoint6            types.String                    `tfsdk:"cluster_entrypoint_6"`
+	ClusterEntrypointCdn          types.String                    `tfsdk:"cluster_entrypoint_cdn"`
+	SecondaryClusterUid           types.String                    `tfsdk:"secondary_cluster_uid"`
+	SecondaryClusterEntrypoint4   types.String                    `tfsdk:"secondary_cluster_entrypoint_4"`
+	SecondaryClusterEntrypoint6   types.String                    `tfsdk:"secondary_cluster_entrypoint_6"`
+	SecondaryClusterEntrypointCdn types.String                    `tfsdk:"secondary_cluster_entrypoint_cdn"`
+	ContractNumber                types.String                    `tfsdk:"contract_number"`
+	OriginServer                  types.String                    `tfsdk:"origin_server"`
+	OriginScheme                  types.String                    `tfsdk:"origin_scheme"`
+	OriginPort                    types.Int32                     `tfsdk:"origin_port"`
+	OriginSkipCertVerify          types.Bool                      `tfsdk:"origin_skip_cert_verify"`
+	OriginMtlsEnabled             types.Bool                      `tfsdk:"origin_mtls_enabled"`
+	RemoveXForwarded              types.Bool                      `tfsdk:"remove_xforwarded"`
+	LogExportEnabled              types.Bool                      `tfsdk:"log_export_enabled"`
+	CacheEnabled                  types.Bool                      `tfsdk:"cache_enabled"`
+	Status                        types.String                    `tfsdk:"status"`
+	Cdn                           types.String                    `tfsdk:"cdn"`
+	CdnStatus                     types.String                    `tfsdk:"cdn_status"`
+	ForceHttps                    types.Bool                      `tfsdk:"force_https"`
+	AuditMode                     types.Bool                      `tfsdk:"audit_mode"`
+	PassthroughMode               types.Bool                      `tfsdk:"passthrough_mode"`
+	Hsts                          types.String                    `tfsdk:"hsts"`
+	PassTlsClientCert             types.String                    `tfsdk:"pass_tls_client_cert"`
+	TlsOptionsUid                 types.String                    `tfsdk:"tlsoptions_uid"`
+	BrainOverrides                types.Map                       `tfsdk:"brain_overrides"`
+	ActiveCustomerCertificate     *ActiveCustomerCertificateModel `tfsdk:"active_customer_certificate"`
+	BlacklistedCountries          []types.String                  `tfsdk:"blacklisted_countries"`
+	IpExceptions                  []IpExceptionModel              `tfsdk:"ip_exceptions"`
+	BlacklistedIps                []IpExceptionModel              `tfsdk:"blacklisted_ips"`
+	UrlExceptions                 []UrlExceptionModel             `tfsdk:"url_exceptions"`
+	RewriteRules                  []RewriteRuleModel              `tfsdk:"rewrite_rules"`
+	Rules                         []RuleModel                     `tfsdk:"rules"`
+	Tags                          []types.String                  `tfsdk:"tags"`
+	LastUpdated                   types.String                    `tfsdk:"last_updated"`
 }
 
 type ActiveCustomerCertificateModel struct {
@@ -156,6 +160,25 @@ func (r *siteResource) Schema(_ context.Context, _ resource.SchemaRequest, resp 
 			"cluster_entrypoint_cdn": schema.StringAttribute{
 				Computed:    true,
 				Description: "CDN entrypoint to which the site DNS record can be configured.",
+			},
+			"secondary_cluster_uid": schema.StringAttribute{
+				Optional:    true,
+				Description: "Secondary Cluster UID on which site is deployed (**force site recreation if modified**). List of available cluster and associated UID can be retrieved from `ogo_shield_clusters` data source.",
+				PlanModifiers: []planmodifier.String{
+					stringplanmodifier.RequiresReplace(),
+				},
+			},
+			"secondary_cluster_entrypoint_4": schema.StringAttribute{
+				Computed:    true,
+				Description: "IPv4 entrypoint of secondary cluster to which the site DNS record can be configured.",
+			},
+			"secondary_cluster_entrypoint_6": schema.StringAttribute{
+				Computed:    true,
+				Description: "IPv6 entrypoint of secondary cluster to which the site DNS record can be configured.",
+			},
+			"secondary_cluster_entrypoint_cdn": schema.StringAttribute{
+				Computed:    true,
+				Description: "CDN entrypoint of secondary cluster to which the site DNS record can be configured.",
 			},
 			"contract_number": schema.StringAttribute{
 				Optional:    true,
@@ -619,6 +642,24 @@ func (r *siteResource) Read(ctx context.Context, req resource.ReadRequest, resp 
 
 	// Overwrite properties with refreshed state
 	state.ClusterUid = types.StringValue(site.Cluster.Uid)
+	if site.SecondaryCluster != nil {
+		state.SecondaryClusterUid = types.StringValue(site.SecondaryCluster.Uid)
+		if site.SecondaryCluster.Entrypoint4 != "" {
+			state.SecondaryClusterEntrypoint4 = types.StringPointerValue(&site.SecondaryCluster.Entrypoint4)
+		} else {
+			state.SecondaryClusterEntrypoint4 = types.StringNull()
+		}
+		if site.SecondaryCluster.Entrypoint6 != "" {
+			state.SecondaryClusterEntrypoint6 = types.StringPointerValue(&site.SecondaryCluster.Entrypoint6)
+		} else {
+			state.SecondaryClusterEntrypoint6 = types.StringNull()
+		}
+		if site.SecondaryCluster.EntrypointCdn != "" {
+			state.SecondaryClusterEntrypointCdn = types.StringPointerValue(&site.SecondaryCluster.EntrypointCdn)
+		} else {
+			state.SecondaryClusterEntrypointCdn = types.StringNull()
+		}
+	}
 	state.ClusterEntrypoint4 = types.StringValue(site.Cluster.Entrypoint4)
 	state.ClusterEntrypoint6 = types.StringValue(site.Cluster.Entrypoint6)
 	state.ClusterEntrypointCdn = types.StringValue(site.Cluster.EntrypointCdn)
@@ -787,7 +828,7 @@ func syncSite(ctx context.Context, reqPlan *tfsdk.Plan, respDiagnostics *diag.Di
 		return
 	}
 
-	updatePlan(&plan, site)
+	updatePlan(&plan, site, respDiagnostics)
 
 	// Set state to fully populated data
 	diags = respState.Set(ctx, plan)
@@ -822,6 +863,11 @@ func toOgoSite(plan *SiteResourceModel, diagnostics *diag.Diagnostics) *ogosecur
 		TlsOptions:           tlsOpt,
 		IpExceptions:         toIpExceptions(plan.IpExceptions),
 		BlacklistedIps:       toIpExceptions(plan.BlacklistedIps),
+	}
+	if plan.SecondaryClusterUid.ValueString() != "" {
+		s.SecondaryCluster = &ogosecurity.Cluster{
+			Uid: plan.SecondaryClusterUid.ValueString(),
+		}
 	}
 
 	// Certificate
@@ -944,10 +990,26 @@ func toOgoSite(plan *SiteResourceModel, diagnostics *diag.Diagnostics) *ogosecur
 	return &s
 }
 
-func updatePlan(plan *SiteResourceModel, site *ogosecurity.Site) {
+func updatePlan(plan *SiteResourceModel, site *ogosecurity.Site, respDiagnostics *diag.Diagnostics) {
 	// Map response body to schema and populate Computed attribute values
 	plan.ClusterEntrypoint4 = types.StringValue(site.Cluster.Entrypoint4)
 	plan.ClusterEntrypoint6 = types.StringValue(site.Cluster.Entrypoint6)
+	if site.SecondaryCluster != nil {
+		if site.SecondaryCluster.Entrypoint4 != "" {
+			plan.SecondaryClusterEntrypoint4 = types.StringValue(site.SecondaryCluster.Entrypoint4)
+		} else {
+			plan.SecondaryClusterEntrypoint4 = types.StringNull()
+		}
+		if site.SecondaryCluster.Entrypoint6 != "" {
+			plan.SecondaryClusterEntrypoint6 = types.StringValue(site.SecondaryCluster.Entrypoint6)
+		} else {
+			plan.SecondaryClusterEntrypoint6 = types.StringNull()
+		}
+	} else {
+		plan.SecondaryClusterEntrypoint4 = types.StringNull()
+		plan.SecondaryClusterEntrypoint6 = types.StringNull()
+		plan.SecondaryClusterEntrypointCdn = types.StringNull()
+	}
 	if plan.ActiveCustomerCertificate != nil {
 		plan.ActiveCustomerCertificate.Cn = types.StringValue(site.ActiveCustomerCertificate.Cn)
 		plan.ActiveCustomerCertificate.ExpiredAt = types.StringValue(site.ActiveCustomerCertificate.ExpiredAt)
@@ -956,6 +1018,14 @@ func updatePlan(plan *SiteResourceModel, site *ogosecurity.Site) {
 	if plan.Cdn.String() != "" {
 		plan.ClusterEntrypointCdn = types.StringValue(site.Cluster.EntrypointCdn)
 		plan.CdnStatus = types.StringPointerValue(site.CdnStatus)
+		if site.SecondaryCluster != nil {
+			if site.SecondaryCluster.EntrypointCdn != "" {
+				plan.SecondaryClusterEntrypointCdn = types.StringValue(site.SecondaryCluster.EntrypointCdn)
+			} else {
+				plan.SecondaryClusterEntrypointCdn = types.StringNull()
+				respDiagnostics.AddWarning("Missing SecondaryCluster.EntrypointCdn", "Site is configured for CDN, but it's secondary cluster does not have a CDN entrypoint")
+			}
+		}
 	}
 	plan.Status = types.StringValue(site.Status)
 	plan.LastUpdated = types.StringValue(time.Now().Format(time.RFC850))

@@ -36,6 +36,7 @@ resource "ogo_shield_site" "foo_example_com" {
 resource "ogo_shield_site" "bar_example_com" {
   domain_name             = "bar.example.com"
   cluster_uid             = var.cluster_uid
+  secondary_cluster_uid   = "21ca5e20-9def-4087-a56c-7e56307606d6"
   origin_server           = "172.18.1.11"
   origin_scheme           = "https"
   origin_skip_cert_verify = true

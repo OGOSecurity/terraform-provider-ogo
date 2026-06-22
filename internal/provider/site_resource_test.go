@@ -211,6 +211,7 @@ resource "ogo_shield_site" "bar" {
       paths          = ["/monitor"]
       default_policy = "deny"
       ip_exceptions  = ["10.10.10.1/32"]
+      challenge      = "forced"
       action         = "bypass"
     }
   ]
@@ -292,6 +293,7 @@ resource "ogo_shield_site" "bar" {
 					resource.TestCheckTypeSetElemAttr("ogo_shield_site.bar", "rules.0.ip_exceptions.*", "fded:b552:6f7e:fc6f::/64"),
 					resource.TestCheckTypeSetElemAttr("ogo_shield_site.bar", "rules.0.ip_exceptions.*", "10.10.9.0/24"),
 					resource.TestCheckResourceAttr("ogo_shield_site.bar", "rules.0.action", "brain"),
+					resource.TestCheckResourceAttr("ogo_shield_site.bar", "rules.0.challenge", "disabled"),
 					resource.TestCheckResourceAttr("ogo_shield_site.bar", "rules.1.comment", "Monitoring from office"),
 					resource.TestCheckResourceAttr("ogo_shield_site.bar", "rules.1.paths.#", "1"),
 					resource.TestCheckTypeSetElemAttr("ogo_shield_site.bar", "rules.1.paths.*", "/monitor"),
@@ -299,6 +301,7 @@ resource "ogo_shield_site" "bar" {
 					resource.TestCheckResourceAttr("ogo_shield_site.bar", "rules.1.ip_exceptions.#", "1"),
 					resource.TestCheckTypeSetElemAttr("ogo_shield_site.bar", "rules.1.ip_exceptions.*", "10.10.10.1/32"),
 					resource.TestCheckResourceAttr("ogo_shield_site.bar", "rules.1.action", "bypass"),
+					resource.TestCheckResourceAttr("ogo_shield_site.bar", "rules.1.challenge", "forced"),
 					resource.TestCheckResourceAttr("ogo_shield_site.bar", "status", "CREATED"),
 					resource.TestCheckResourceAttr("ogo_shield_site.bar", "tags.#", "2"),
 					resource.TestCheckTypeSetElemAttr("ogo_shield_site.bar", "tags.*", "app"),
@@ -362,6 +365,7 @@ resource "ogo_shield_site" "bar" {
       paths           = ["/admin", "/wp-admin"]
       default_policy = "deny"
       ip_exceptions = ["fded:b552:6f7e:fc6f::/64", "10.10.9.0/24"]
+      challenge      = "managed"
     },
     {
       comment         = "Monitoring from internal"
@@ -441,12 +445,14 @@ resource "ogo_shield_site" "bar" {
 					resource.TestCheckResourceAttr("ogo_shield_site.bar", "rules.0.ip_exceptions.#", "2"),
 					resource.TestCheckTypeSetElemAttr("ogo_shield_site.bar", "rules.0.ip_exceptions.*", "fded:b552:6f7e:fc6f::/64"),
 					resource.TestCheckTypeSetElemAttr("ogo_shield_site.bar", "rules.0.ip_exceptions.*", "10.10.9.0/24"),
+					resource.TestCheckResourceAttr("ogo_shield_site.bar", "rules.0.challenge", "managed"),
 					resource.TestCheckResourceAttr("ogo_shield_site.bar", "rules.1.comment", "Monitoring from internal"),
 					resource.TestCheckResourceAttr("ogo_shield_site.bar", "rules.1.paths.#", "1"),
 					resource.TestCheckTypeSetElemAttr("ogo_shield_site.bar", "rules.1.paths.*", "/health"),
 					resource.TestCheckResourceAttr("ogo_shield_site.bar", "rules.1.default_policy", "allow"),
 					resource.TestCheckResourceAttr("ogo_shield_site.bar", "rules.1.ip_exceptions.#", "1"),
 					resource.TestCheckTypeSetElemAttr("ogo_shield_site.bar", "rules.1.ip_exceptions.*", "10.10.10.10/32"),
+					resource.TestCheckResourceAttr("ogo_shield_site.bar", "rules.1.challenge", "disabled"),
 					resource.TestCheckResourceAttr("ogo_shield_site.bar", "tags.#", "3"),
 					resource.TestCheckTypeSetElemAttr("ogo_shield_site.bar", "tags.*", "app"),
 					resource.TestCheckTypeSetElemAttr("ogo_shield_site.bar", "tags.*", "prod"),

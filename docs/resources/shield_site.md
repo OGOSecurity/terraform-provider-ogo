@@ -77,6 +77,7 @@ resource "ogo_shield_site" "bar_example_com" {
       paths          = ["/admin", "/wp-admin"]
       default_policy = "allow"
       ip_exceptions  = ["fded:b552:6f7e:fc6f::/64", "10.10.9.0/24"]
+      challenge      = "forced"
     },
     {
       comment        = "Monitoring from office"

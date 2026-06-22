@@ -58,6 +58,7 @@ type Rule struct {
 	Active        bool     `json:"active"`
 	Action        string   `json:"action"`
 	Cache         bool     `json:"cache"`
+	Challenge     *string  `json:"challenge"`
 	Comment       string   `json:"comment"`
 	Paths         []string `json:"paths"`
 	DefaultPolicy string   `json:"defaultPolicy"`

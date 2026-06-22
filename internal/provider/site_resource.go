@@ -100,6 +100,7 @@ type RuleModel struct {
 	Active        types.Bool     `tfsdk:"active"`
 	Action        types.String   `tfsdk:"action"`
 	Cache         types.Bool     `tfsdk:"cache"`
+	Challenge     types.String   `tfsdk:"challenge"`
 	Comment       types.String   `tfsdk:"comment"`
 	Paths         []types.String `tfsdk:"paths"`
 	DefaultPolicy types.String   `tfsdk:"default_policy"`
@@ -501,6 +502,18 @@ func (r *siteResource) Schema(_ context.Context, _ resource.SchemaRequest, resp 
 							Description: "Enable or disable caching on this rule. Option can be used only if site caching is enabled. (default: **false**).",
 							Default:     booldefault.StaticBool(false),
 						},
+						"challenge": schema.StringAttribute{
+							Optional: true,
+							Computed: true,
+							Description: "Ogo challenge type (default: **disabled**). Supported values:\n" +
+								"  * **disabled**: never issue a challenge.\n" +
+								"  * **managed**: let the brain decide when to issue a challenge.\n" +
+								"  * **forced**: always issue a challenge.",
+							Default: stringdefault.StaticString("disabled"),
+							Validators: []validator.String{
+								stringvalidator.OneOf("disabled", "managed", "forced"),
+							},
+						},
 						"comment": schema.StringAttribute{
 							Optional:    true,
 							Description: "Description associated with this rule.",
@@ -530,6 +543,7 @@ func (r *siteResource) Schema(_ context.Context, _ resource.SchemaRequest, resp 
 								"active":         types.BoolType,
 								"action":         types.StringType,
 								"cache":          types.BoolType,
+								"challenge":      types.StringType,
 								"comment":        types.StringType,
 								"paths":          types.SetType{ElemType: types.StringType},
 								"default_policy": types.StringType,
@@ -758,6 +772,7 @@ func (r *siteResource) Read(ctx context.Context, req resource.ReadRequest, resp 
 			Active:        types.BoolValue(rule.Active),
 			Action:        types.StringValue(rule.Action),
 			Cache:         types.BoolValue(rule.Cache),
+			Challenge:     types.StringPointerValue(rule.Challenge),
 			Comment:       types.StringValue(rule.Comment),
 			Paths:         []types.String{},
 			DefaultPolicy: types.StringValue(rule.DefaultPolicy),
@@ -949,13 +964,14 @@ func toOgoSite(plan *SiteResourceModel, diagnostics *diag.Diagnostics) *ogosecur
 		})
 	}
 
-	// Rules access
+	// Access rules
 	s.Rules = []ogosecurity.Rule{}
 	for _, rule := range plan.Rules {
 		r := ogosecurity.Rule{
 			Active:        rule.Active.ValueBool(),
 			Action:        rule.Action.ValueString(),
 			Cache:         rule.Cache.ValueBool(),
+			Challenge:     rule.Challenge.ValueStringPointer(),
 			Comment:       rule.Comment.ValueString(),
 			Paths:         []string{},
 			DefaultPolicy: rule.DefaultPolicy.ValueString(),

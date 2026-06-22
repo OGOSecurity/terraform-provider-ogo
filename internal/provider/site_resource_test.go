@@ -211,6 +211,7 @@ resource "ogo_shield_site" "bar" {
       paths          = ["/monitor"]
       default_policy = "deny"
       ip_exceptions  = ["10.10.10.1/32"]
+      action         = "bypass"
     }
   ]
   url_exceptions = [
@@ -290,12 +291,14 @@ resource "ogo_shield_site" "bar" {
 					resource.TestCheckResourceAttr("ogo_shield_site.bar", "rules.0.ip_exceptions.#", "2"),
 					resource.TestCheckTypeSetElemAttr("ogo_shield_site.bar", "rules.0.ip_exceptions.*", "fded:b552:6f7e:fc6f::/64"),
 					resource.TestCheckTypeSetElemAttr("ogo_shield_site.bar", "rules.0.ip_exceptions.*", "10.10.9.0/24"),
+					resource.TestCheckResourceAttr("ogo_shield_site.bar", "rules.0.action", "brain"),
 					resource.TestCheckResourceAttr("ogo_shield_site.bar", "rules.1.comment", "Monitoring from office"),
 					resource.TestCheckResourceAttr("ogo_shield_site.bar", "rules.1.paths.#", "1"),
 					resource.TestCheckTypeSetElemAttr("ogo_shield_site.bar", "rules.1.paths.*", "/monitor"),
 					resource.TestCheckResourceAttr("ogo_shield_site.bar", "rules.1.default_policy", "deny"),
 					resource.TestCheckResourceAttr("ogo_shield_site.bar", "rules.1.ip_exceptions.#", "1"),
 					resource.TestCheckTypeSetElemAttr("ogo_shield_site.bar", "rules.1.ip_exceptions.*", "10.10.10.1/32"),
+					resource.TestCheckResourceAttr("ogo_shield_site.bar", "rules.1.action", "bypass"),
 					resource.TestCheckResourceAttr("ogo_shield_site.bar", "status", "CREATED"),
 					resource.TestCheckResourceAttr("ogo_shield_site.bar", "tags.#", "2"),
 					resource.TestCheckTypeSetElemAttr("ogo_shield_site.bar", "tags.*", "app"),

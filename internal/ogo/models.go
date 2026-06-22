@@ -123,8 +123,10 @@ type OrganizationsResponse struct {
 
 // Contract objects.
 type Contract struct {
-	Number string `json:"number"`
-	Name   string `json:"name"`
+	Number                  string `json:"number"`
+	Name                    string `json:"name"`
+	CdnEnabled              bool   `json:"cdnEnabled"`
+	SecondaryClusterEnabled bool   `json:"secondaryClusterEnabled"`
 }
 
 type ContractHolder struct {

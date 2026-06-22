@@ -31,6 +31,8 @@ func TestAccContractsDataSource(t *testing.T) {
 				Check: resource.ComposeAggregateTestCheckFunc(
 					resource.TestCheckResourceAttr("data.ogo_shield_contracts.test", "contracts.0.number", contractNumber),
 					resource.TestCheckResourceAttr("data.ogo_shield_contracts.test", "contracts.0.name", contractName),
+					resource.TestCheckResourceAttrSet("data.ogo_shield_contracts.test", "contracts.0.cdn_enabled"),
+					resource.TestCheckResourceAttrSet("data.ogo_shield_contracts.test", "contracts.0.secondary_cluster_enabled"),
 				),
 			},
 		},

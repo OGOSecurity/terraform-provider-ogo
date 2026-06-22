@@ -27,8 +27,10 @@ type contractsDataSourceModel struct {
 
 // contractModel maps contract schema data.
 type contractsModel struct {
-	Number types.String `tfsdk:"number"`
-	Name   types.String `tfsdk:"name"`
+	Number                  types.String `tfsdk:"number"`
+	Name                    types.String `tfsdk:"name"`
+	CdnEnabled              types.Bool   `tfsdk:"cdn_enabled"`
+	SecondaryClusterEnabled types.Bool   `tfsdk:"secondary_cluster_enabled"`
 }
 
 func NewContractsDataSource() datasource.DataSource {
@@ -57,6 +59,14 @@ func (d *contractsDataSource) Schema(_ context.Context, _ datasource.SchemaReque
 						"name": schema.StringAttribute{
 							Computed:    true,
 							Description: "Name of the contract.",
+						},
+						"cdn_enabled": schema.BoolAttribute{
+							Computed:    true,
+							Description: "Whether sites invoiced on the contract are allowed to use the CDN.",
+						},
+						"secondary_cluster_enabled": schema.BoolAttribute{
+							Computed:    true,
+							Description: "Whether sites invoiced on the contract are allowed to use a secondary cluster.",
 						},
 					},
 				},
@@ -104,8 +114,10 @@ func (d *contractsDataSource) Read(ctx context.Context, req datasource.ReadReque
 	// Map response body to model
 	for _, c := range contracts {
 		contractState := contractsModel{
-			Number: types.StringValue(c.Number),
-			Name:   types.StringValue(c.Name),
+			Number:                  types.StringValue(c.Number),
+			Name:                    types.StringValue(c.Name),
+			CdnEnabled:              types.BoolValue(c.CdnEnabled),
+			SecondaryClusterEnabled: types.BoolValue(c.SecondaryClusterEnabled),
 		}
 
 		state.Contracts = append(state.Contracts, contractState)

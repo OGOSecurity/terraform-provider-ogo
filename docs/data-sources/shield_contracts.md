@@ -32,3 +32,5 @@ Read-Only:
 
 - `name` (String) Name of the contract.
 - `number` (String) Number used to reference this contract.
+- `cdn_enabled` (Boolean) Whether sites invoiced on the contract can use the CDN
+- `secondary_cluster_enabled` (Boolean) Whether sites invoiced on the contract can use a secondary cluster

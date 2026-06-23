@@ -4,59 +4,17 @@
 package provider
 
 import (
-	"os"
 	"testing"
 
 	"github.com/hashicorp/terraform-plugin-testing/helper/resource"
 )
 
 func TestAccSiteResource(t *testing.T) {
-	providerConfig := testAccProviderConfig()
+	providerConfig := testAccProviderConfig(t)
 
-	clusterUid := os.Getenv("OGO_CLUSTER_UID")
-	if clusterUid == "" {
-		t.Errorf("OGO_CLUSTER_UID must be set")
-	}
-
-	secondaryClusterUid := os.Getenv("OGO_SECONDARY_CLUSTER_UID")
-	if secondaryClusterUid == "" {
-		t.Errorf("OGO_SECONDARY_CLUSTER_UID must be set")
-	}
-
-	tlsOptionsUid := os.Getenv("OGO_TLSOPTIONS_UID")
-	if tlsOptionsUid == "" {
-		t.Errorf("OGO_TLSOPTIONS_UID must be set")
-	}
-
-	clusterEntrypoint4 := os.Getenv("OGO_CLUSTER_HOST4")
-	if clusterEntrypoint4 == "" {
-		t.Errorf("OGO_CLUSTER_HOST4 must be set")
-	}
-
-	secondaryClusterEntrypoint4 := os.Getenv("OGO_SECONDARY_CLUSTER_HOST4")
-	if secondaryClusterEntrypoint4 == "" {
-		t.Errorf("OGO_SECONDARY_CLUSTER_HOST4 must be set")
-	}
-
-	secondaryClusterEntrypoint6 := os.Getenv("OGO_SECONDARY_CLUSTER_HOST6")
-	if secondaryClusterEntrypoint6 == "" {
-		t.Errorf("OGO_SECONDARY_CLUSTER_HOST6 must be set")
-	}
-
-	secondaryClusterEntrypointCdn := os.Getenv("OGO_SECONDARY_CLUSTER_CDN_CNAME")
-	if secondaryClusterEntrypointCdn == "" {
-		t.Errorf("OGO_SECONDARY_CLUSTER_CDN_CNAME must be set")
-	}
-
-	clusterEntrypoint6 := os.Getenv("OGO_CLUSTER_HOST6")
-	if clusterEntrypoint6 == "" {
-		t.Errorf("OGO_CLUSTER_HOST6 must be set")
-	}
-
-	clusterEntrypointCdn := os.Getenv("OGO_CLUSTER_CDN_CNAME")
-	if clusterEntrypointCdn == "" {
-		t.Errorf("OGO_CLUSTER_CDN_CNAME must be set")
-	}
+	cluster := getClusterConfig(t, "OGO_CLUSTER")
+	secondaryCluster := getClusterConfig(t, "OGO_SECONDARY_CLUSTER")
+	tlsOptionsUid := getenv(t, "OGO_TLSOPTIONS_UID")
 
 	resource.Test(t, resource.TestCase{
 		ProtoV6ProviderFactories: testAccProtoV6ProviderFactories,
@@ -66,7 +24,7 @@ func TestAccSiteResource(t *testing.T) {
 				Config: providerConfig + `
 			resource "ogo_shield_site" "foo" {
 			  domain_name             = "foo.example.com"
-			  cluster_uid             = "` + clusterUid + `"
+			  cluster_uid             = "` + cluster.Uid + `"
 			  origin_server           = "172.18.1.12"
 			}
 			`,
@@ -76,10 +34,10 @@ func TestAccSiteResource(t *testing.T) {
 					resource.TestCheckResourceAttr("ogo_shield_site.foo", "blacklisted_countries.#", "0"),
 					resource.TestCheckResourceAttr("ogo_shield_site.foo", "blacklisted_ips.#", "0"),
 					resource.TestCheckResourceAttr("ogo_shield_site.foo", "cache_enabled", "false"),
-					resource.TestCheckResourceAttr("ogo_shield_site.foo", "cluster_entrypoint_4", clusterEntrypoint4),
-					resource.TestCheckResourceAttr("ogo_shield_site.foo", "cluster_entrypoint_6", clusterEntrypoint6),
-					resource.TestCheckResourceAttr("ogo_shield_site.foo", "cluster_entrypoint_cdn", clusterEntrypointCdn),
-					resource.TestCheckResourceAttr("ogo_shield_site.foo", "cluster_uid", clusterUid),
+					resource.TestCheckResourceAttr("ogo_shield_site.foo", "cluster_entrypoint_4", cluster.Entrypoint4),
+					resource.TestCheckResourceAttr("ogo_shield_site.foo", "cluster_entrypoint_6", cluster.Entrypoint6),
+					resource.TestCheckResourceAttr("ogo_shield_site.foo", "cluster_entrypoint_cdn", cluster.EntrypointCdn),
+					resource.TestCheckResourceAttr("ogo_shield_site.foo", "cluster_uid", cluster.Uid),
 					resource.TestCheckNoResourceAttr("ogo_shield_site.foo", "secondary_cluster_uid"),
 					resource.TestCheckNoResourceAttr("ogo_shield_site.foo", "secondary_cluster_entrypoint_4"),
 					resource.TestCheckNoResourceAttr("ogo_shield_site.foo", "secondary_cluster_entrypoint_6"),
@@ -110,7 +68,7 @@ func TestAccSiteResource(t *testing.T) {
 				Config: providerConfig + `
 resource "ogo_shield_site" "bar" {
   domain_name             = "bar.example.com"
-  cluster_uid             = "` + clusterUid + `"
+  cluster_uid             = "` + cluster.Uid + `"
   origin_server           = "172.18.1.11"
   origin_scheme           = "http"
   origin_skip_cert_verify = true
@@ -249,10 +207,10 @@ resource "ogo_shield_site" "bar" {
 					resource.TestCheckResourceAttr("ogo_shield_site.bar", "cache_enabled", "true"),
 					resource.TestCheckResourceAttr("ogo_shield_site.bar", "cdn", "ORANGE"),
 					resource.TestCheckResourceAttr("ogo_shield_site.bar", "cdn_status", "ACTIVATION_IN_PROGRESS"),
-					resource.TestCheckResourceAttr("ogo_shield_site.bar", "cluster_uid", clusterUid),
-					resource.TestCheckResourceAttr("ogo_shield_site.bar", "cluster_entrypoint_4", clusterEntrypoint4),
-					resource.TestCheckResourceAttr("ogo_shield_site.bar", "cluster_entrypoint_6", clusterEntrypoint6),
-					resource.TestCheckResourceAttr("ogo_shield_site.bar", "cluster_entrypoint_cdn", clusterEntrypointCdn),
+					resource.TestCheckResourceAttr("ogo_shield_site.bar", "cluster_uid", cluster.Uid),
+					resource.TestCheckResourceAttr("ogo_shield_site.bar", "cluster_entrypoint_4", cluster.Entrypoint4),
+					resource.TestCheckResourceAttr("ogo_shield_site.bar", "cluster_entrypoint_6", cluster.Entrypoint6),
+					resource.TestCheckResourceAttr("ogo_shield_site.bar", "cluster_entrypoint_cdn", cluster.EntrypointCdn),
 					resource.TestCheckNoResourceAttr("ogo_shield_site.bar", "secondary_cluster_uid"),
 					resource.TestCheckNoResourceAttr("ogo_shield_site.bar", "secondary_cluster_entrypoint_4"),
 					resource.TestCheckNoResourceAttr("ogo_shield_site.bar", "secondary_cluster_entrypoint_6"),
@@ -327,7 +285,7 @@ resource "ogo_shield_site" "bar" {
 				Config: providerConfig + `
 resource "ogo_shield_site" "bar" {
   domain_name             = "bar.example.com"
-  cluster_uid             = "` + clusterUid + `"
+  cluster_uid             = "` + cluster.Uid + `"
   origin_server           = "172.18.1.12"
   origin_scheme           = "https"
   origin_skip_cert_verify = true
@@ -404,9 +362,9 @@ resource "ogo_shield_site" "bar" {
 					resource.TestCheckResourceAttr("ogo_shield_site.bar", "brain_overrides.%", "1"),
 					resource.TestCheckResourceAttr("ogo_shield_site.bar", "brain_overrides./ACTOR/DRIVE_493EE2EC_4776_4A98_8D56_75C2DDD28215_BELIEF", "0.5"),
 					resource.TestCheckResourceAttr("ogo_shield_site.bar", "cache_enabled", "false"),
-					resource.TestCheckResourceAttr("ogo_shield_site.bar", "cluster_entrypoint_4", clusterEntrypoint4),
-					resource.TestCheckResourceAttr("ogo_shield_site.bar", "cluster_entrypoint_6", clusterEntrypoint6),
-					resource.TestCheckResourceAttr("ogo_shield_site.bar", "cluster_uid", clusterUid),
+					resource.TestCheckResourceAttr("ogo_shield_site.bar", "cluster_entrypoint_4", cluster.Entrypoint4),
+					resource.TestCheckResourceAttr("ogo_shield_site.bar", "cluster_entrypoint_6", cluster.Entrypoint6),
+					resource.TestCheckResourceAttr("ogo_shield_site.bar", "cluster_uid", cluster.Uid),
 					resource.TestCheckNoResourceAttr("ogo_shield_site.bar", "secondary_cluster_uid"),
 					resource.TestCheckNoResourceAttr("ogo_shield_site.bar", "secondary_cluster_entrypoint_4"),
 					resource.TestCheckNoResourceAttr("ogo_shield_site.bar", "secondary_cluster_entrypoint_6"),
@@ -468,8 +426,8 @@ resource "ogo_shield_site" "bar" {
 				Config: providerConfig + `
 			resource "ogo_shield_site" "with-secondary-cluster" {
 			  domain_name             = "with-secondary-cluster.example.com"
-			  cluster_uid             = "` + clusterUid + `"
-			  secondary_cluster_uid   = "` + secondaryClusterUid + `"
+			  cluster_uid             = "` + cluster.Uid + `"
+			  secondary_cluster_uid   = "` + secondaryCluster.Uid + `"
 			  origin_server           = "172.18.1.12"
 			}
 			`,
@@ -479,13 +437,13 @@ resource "ogo_shield_site" "bar" {
 					resource.TestCheckResourceAttr("ogo_shield_site.with-secondary-cluster", "blacklisted_countries.#", "0"),
 					resource.TestCheckResourceAttr("ogo_shield_site.with-secondary-cluster", "blacklisted_ips.#", "0"),
 					resource.TestCheckResourceAttr("ogo_shield_site.with-secondary-cluster", "cache_enabled", "false"),
-					resource.TestCheckResourceAttr("ogo_shield_site.with-secondary-cluster", "cluster_entrypoint_4", clusterEntrypoint4),
-					resource.TestCheckResourceAttr("ogo_shield_site.with-secondary-cluster", "cluster_entrypoint_6", clusterEntrypoint6),
-					resource.TestCheckResourceAttr("ogo_shield_site.with-secondary-cluster", "cluster_entrypoint_cdn", clusterEntrypointCdn),
-					resource.TestCheckResourceAttr("ogo_shield_site.with-secondary-cluster", "cluster_uid", clusterUid),
-					resource.TestCheckResourceAttr("ogo_shield_site.with-secondary-cluster", "secondary_cluster_uid", secondaryClusterUid),
-					resource.TestCheckResourceAttr("ogo_shield_site.with-secondary-cluster", "secondary_cluster_entrypoint_4", secondaryClusterEntrypoint4),
-					resource.TestCheckResourceAttr("ogo_shield_site.with-secondary-cluster", "secondary_cluster_entrypoint_cdn", secondaryClusterEntrypointCdn),
+					resource.TestCheckResourceAttr("ogo_shield_site.with-secondary-cluster", "cluster_entrypoint_4", cluster.Entrypoint4),
+					resource.TestCheckResourceAttr("ogo_shield_site.with-secondary-cluster", "cluster_entrypoint_6", cluster.Entrypoint6),
+					resource.TestCheckResourceAttr("ogo_shield_site.with-secondary-cluster", "cluster_entrypoint_cdn", cluster.EntrypointCdn),
+					resource.TestCheckResourceAttr("ogo_shield_site.with-secondary-cluster", "cluster_uid", cluster.Uid),
+					resource.TestCheckResourceAttr("ogo_shield_site.with-secondary-cluster", "secondary_cluster_uid", secondaryCluster.Uid),
+					resource.TestCheckResourceAttr("ogo_shield_site.with-secondary-cluster", "secondary_cluster_entrypoint_4", secondaryCluster.Entrypoint4),
+					resource.TestCheckResourceAttr("ogo_shield_site.with-secondary-cluster", "secondary_cluster_entrypoint_cdn", secondaryCluster.EntrypointCdn),
 					resource.TestCheckResourceAttr("ogo_shield_site.with-secondary-cluster", "domain_name", "with-secondary-cluster.example.com"),
 					resource.TestCheckResourceAttr("ogo_shield_site.with-secondary-cluster", "force_https", "false"),
 					resource.TestCheckResourceAttr("ogo_shield_site.with-secondary-cluster", "hsts", "hsts"),

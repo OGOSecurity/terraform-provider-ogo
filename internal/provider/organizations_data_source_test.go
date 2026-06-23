@@ -10,7 +10,7 @@ import (
 )
 
 func TestAccOrganizationsDataSource(t *testing.T) {
-	providerConfig := testAccProviderConfig()
+	providerConfig := testAccProviderConfig(t)
 
 	resource.Test(t, resource.TestCase{
 		ProtoV6ProviderFactories: testAccProtoV6ProviderFactories,

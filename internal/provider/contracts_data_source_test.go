@@ -4,24 +4,16 @@
 package provider
 
 import (
-	"os"
 	"testing"
 
 	"github.com/hashicorp/terraform-plugin-testing/helper/resource"
 )
 
 func TestAccContractsDataSource(t *testing.T) {
-	providerConfig := testAccProviderConfig()
+	providerConfig := testAccProviderConfig(t)
 
-	contractNumber := os.Getenv("OGO_CONTRACT_NUMBER")
-	if contractNumber == "" {
-		t.Errorf("OGO_CONTRACT_NUMBER must be set")
-	}
-
-	contractName := os.Getenv("OGO_CONTRACT_NAME")
-	if contractName == "" {
-		t.Errorf("OGO_CONTRACT_NAME must be set")
-	}
+	contractNumber := getenv(t, "OGO_CONTRACT_NUMBER")
+	contractName := getenv(t, "OGO_CONTRACT_NAME")
 
 	resource.Test(t, resource.TestCase{
 		ProtoV6ProviderFactories: testAccProtoV6ProviderFactories,

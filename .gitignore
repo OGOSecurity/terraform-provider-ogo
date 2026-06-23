@@ -27,7 +27,6 @@ examples/dev
 main-debug-api.go
 modules-dev/
 /pkg/
-README-dev.md
 website/.vagrant
 website/.bundle
 website/build

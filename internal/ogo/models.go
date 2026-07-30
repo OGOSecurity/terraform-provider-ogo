@@ -85,6 +85,30 @@ type TlsOptionsResponse struct {
 	Count      int          `json:"totalElements"`
 }
 
+type CustomPagesProfile struct {
+	Uid                 string             `json:"uid"`
+	Name                string             `json:"name"`
+	Comment             string             `json:"comment"`
+	BlockedTemplate     *PageTemplate      `json:"blockedTemplate"`
+	OriginErrorTemplate *PageTemplate      `json:"originErrorTemplate"`
+	ChallengeTemplate   *ChallengeTemplate `json:"challengeTemplate"`
+}
+
+type CustomPagesProfilesResponse struct {
+	CustomPagesProfiles []CustomPagesProfile `json:"content"`
+	Count               int                  `json:"totalElements"`
+}
+
+type PageTemplate struct {
+	ContentType string `json:"contentType"`
+	Body        string `json:"body"`
+}
+type ChallengeTemplate struct {
+	BackgroundColor string `json:"backgroundColor"`
+	Header          string `json:"header"`
+	Footer          string `json:"footer"`
+}
+
 // Cluster objects.
 type Cluster struct {
 	Uid                 string   `json:"uid"`

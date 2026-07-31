@@ -2,9 +2,6 @@
 # SPDX-License-Identifier: MPL-2.0
 
 ---
-variables:
-  TF_VERSION: 1.15.2
-
 stages:
   - test
 
@@ -20,10 +17,8 @@ stages:
 test:
   tags:
     - docker
-  image: golang:1.24
+  image: registry-bss.adm.ogosecurity.lan/repository/bss/tf-provider-build:1.0.1
   extends: .go-cache
   stage: test
   script:
-    - apt update && apt install unzip
-    - wget https://releases.hashicorp.com/terraform/${TF_VERSION}/terraform_${TF_VERSION}_linux_amd64.zip && unzip terraform_${TF_VERSION}_linux_amd64.zip terraform && mv terraform /usr/local/bin/
     - make testacc

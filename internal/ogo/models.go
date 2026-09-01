@@ -27,6 +27,7 @@ type Site struct {
 	Hsts                      string                     `json:"hsts,omitempty"`
 	PassTlsClientCert         string                     `json:"passTlsClientCert,omitempty"`
 	TlsOptions                *TlsOptions                `json:"tlsOptions"`
+	CustomPagesProfile        *Uid                       `json:"customPagesProfile"`
 	BlacklistedCountries      []string                   `json:"blacklistedCountries"`
 	BrainOverrides            map[string]float64         `json:"brainOverrides"`
 	IpExceptions              []IpException              `json:"ipExceptions,omitempty"`
@@ -83,6 +84,10 @@ type TlsOptions struct {
 type TlsOptionsResponse struct {
 	TlsOptions []TlsOptions `json:"content"`
 	Count      int          `json:"totalElements"`
+}
+
+type Uid struct {
+	Uid string `json:"uid"`
 }
 
 type CustomPagesProfile struct {

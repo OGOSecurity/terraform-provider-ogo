@@ -67,6 +67,7 @@ type SiteResourceModel struct {
 	Hsts                          types.String                    `tfsdk:"hsts"`
 	PassTlsClientCert             types.String                    `tfsdk:"pass_tls_client_cert"`
 	TlsOptionsUid                 types.String                    `tfsdk:"tlsoptions_uid"`
+	CustomPagesProfileUid         types.String                    `tfsdk:"custom_pages_profile_uid"`
 	BrainOverrides                types.Map                       `tfsdk:"brain_overrides"`
 	ActiveCustomerCertificate     *ActiveCustomerCertificateModel `tfsdk:"active_customer_certificate"`
 	BlacklistedCountries          []types.String                  `tfsdk:"blacklisted_countries"`
@@ -306,6 +307,10 @@ func (r *siteResource) Schema(_ context.Context, _ resource.SchemaRequest, resp 
 			"tlsoptions_uid": schema.StringAttribute{
 				Optional:    true,
 				Description: "UID of TLS options to be applied to this site. List of available TLS options and associated UID can be retrieved from `ogo_shield_tlsoptions` data source.",
+			},
+			"custom_pages_profile_uid": schema.StringAttribute{
+				Optional:    true,
+				Description: "UID of custom pages profile to be applied to this site. List of available custom pages profiles and associated UID can be retrieved from `ogo_shield_custompagesprofiles` data source.",
 			},
 			"pass_tls_client_cert": schema.StringAttribute{
 				Optional: true,
@@ -725,6 +730,11 @@ func (r *siteResource) Read(ctx context.Context, req resource.ReadRequest, resp 
 		state.TlsOptionsUid = types.StringValue(site.TlsOptions.Uid)
 	}
 
+	// Custom pages profile
+	if site.CustomPagesProfile != nil {
+		state.CustomPagesProfileUid = types.StringValue(site.CustomPagesProfile.Uid)
+	}
+
 	// Blacklist Countries
 	state.BlacklistedCountries = []types.String{}
 	for _, country := range site.BlacklistedCountries {
@@ -825,6 +835,7 @@ func (r *siteResource) Update(ctx context.Context, req resource.UpdateRequest, r
 
 func toOgoSite(plan *SiteResourceModel, diagnostics *diag.Diagnostics) *ogosecurity.Site {
 	var tlsOpt *ogosecurity.TlsOptions
+	var customPagesProfile *ogosecurity.Uid
 	s := ogosecurity.Site{
 		DomainName: plan.DomainName.ValueString(),
 		Cluster: ogosecurity.Cluster{
@@ -846,6 +857,7 @@ func toOgoSite(plan *SiteResourceModel, diagnostics *diag.Diagnostics) *ogosecur
 		OriginPort:           plan.OriginPort.ValueInt32Pointer(),
 		PassTlsClientCert:    plan.PassTlsClientCert.ValueString(),
 		TlsOptions:           tlsOpt,
+		CustomPagesProfile:   customPagesProfile,
 		IpExceptions:         toIpExceptions(plan.IpExceptions),
 		BlacklistedIps:       toIpExceptions(plan.BlacklistedIps),
 	}
@@ -900,6 +912,13 @@ func toOgoSite(plan *SiteResourceModel, diagnostics *diag.Diagnostics) *ogosecur
 	if plan.TlsOptionsUid.ValueString() != "" {
 		s.TlsOptions = &ogosecurity.TlsOptions{
 			Uid: plan.TlsOptionsUid.ValueString(),
+		}
+	}
+
+	// Custom pages profile
+	if plan.CustomPagesProfileUid.ValueString() != "" {
+		s.CustomPagesProfile = &ogosecurity.Uid{
+			Uid: plan.CustomPagesProfileUid.ValueString(),
 		}
 	}
 

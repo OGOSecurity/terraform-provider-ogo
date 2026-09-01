@@ -15,6 +15,7 @@ func TestAccSiteResource(t *testing.T) {
 	cluster := getClusterConfig(t, "OGO_CLUSTER")
 	secondaryCluster := getClusterConfig(t, "OGO_SECONDARY_CLUSTER")
 	tlsOptionsUid := getenv(t, "OGO_TLSOPTIONS_UID")
+	customPagesProfileUid := getenv(t, "OGO_CUSTOMPAGESPROFILES_UID")
 
 	resource.Test(t, resource.TestCase{
 		ProtoV6ProviderFactories: testAccProtoV6ProviderFactories,
@@ -61,6 +62,7 @@ func TestAccSiteResource(t *testing.T) {
 					resource.TestCheckResourceAttr("ogo_shield_site.foo", "url_exceptions.#", "0"),
 					// Verify dynamic values have any value set in the state.
 					resource.TestCheckResourceAttrSet("ogo_shield_site.foo", "last_updated"),
+					resource.TestCheckNoResourceAttr("ogo_shield_site.foo", "custom_pages_profile_uid"),
 				),
 			},
 			// 2. Create with full config
@@ -297,6 +299,7 @@ resource "ogo_shield_site" "bar" {
   passthrough_mode        = false
   hsts                    = "hstss"
   tlsoptions_uid          = "` + tlsOptionsUid + `"
+  custom_pages_profile_uid          = "` + customPagesProfileUid + `"
   pass_tls_client_cert    = "all"
   tags                    = ["app", "prod", "platinium"]
   blacklisted_countries   = ["DE", "CN", "IT"]
@@ -416,6 +419,7 @@ resource "ogo_shield_site" "bar" {
 					resource.TestCheckTypeSetElemAttr("ogo_shield_site.bar", "tags.*", "prod"),
 					resource.TestCheckTypeSetElemAttr("ogo_shield_site.bar", "tags.*", "platinium"),
 					resource.TestCheckResourceAttr("ogo_shield_site.bar", "tlsoptions_uid", tlsOptionsUid),
+					resource.TestCheckResourceAttr("ogo_shield_site.bar", "custom_pages_profile_uid", customPagesProfileUid),
 					resource.TestCheckResourceAttr("ogo_shield_site.bar", "url_exceptions.#", "1"),
 					resource.TestCheckResourceAttr("ogo_shield_site.bar", "url_exceptions.0.path", "/health"),
 					resource.TestCheckResourceAttr("ogo_shield_site.bar", "url_exceptions.0.comment", "Health check endpoint"),

@@ -97,14 +97,15 @@ type RewriteRuleModel struct {
 }
 
 type RuleModel struct {
-	Active        types.Bool     `tfsdk:"active"`
-	Action        types.String   `tfsdk:"action"`
-	Cache         types.Bool     `tfsdk:"cache"`
-	Challenge     types.String   `tfsdk:"challenge"`
-	Comment       types.String   `tfsdk:"comment"`
-	Paths         []types.String `tfsdk:"paths"`
-	DefaultPolicy types.String   `tfsdk:"default_policy"`
-	IpExceptions  []types.String `tfsdk:"ip_exceptions"`
+	Active                types.Bool     `tfsdk:"active"`
+	Action                types.String   `tfsdk:"action"`
+	Cache                 types.Bool     `tfsdk:"cache"`
+	Challenge             types.String   `tfsdk:"challenge"`
+	Comment               types.String   `tfsdk:"comment"`
+	Paths                 []types.String `tfsdk:"paths"`
+	DefaultPolicy         types.String   `tfsdk:"default_policy"`
+	IpExceptions          []types.String `tfsdk:"ip_exceptions"`
+	CustomPagesProfileUid types.String   `tfsdk:"custom_pages_profile_uid"`
 }
 
 type UrlExceptionModel struct {
@@ -538,20 +539,25 @@ func (r *siteResource) Schema(_ context.Context, _ resource.SchemaRequest, resp 
 							Description: "IP addresses exceptions list.",
 							ElementType: types.StringType,
 						},
+						"custom_pages_profile_uid": schema.StringAttribute{
+							Optional:    true,
+							Description: "UID of custom pages profile to be applied when the rule matches. List of available custom pages profiles and associated UID can be retrieved from `ogo_shield_custompagesprofiles` data source.",
+						},
 					},
 				},
 				Default: listdefault.StaticValue(
 					types.ListValueMust(
 						types.ObjectType{
 							AttrTypes: map[string]attr.Type{
-								"active":         types.BoolType,
-								"action":         types.StringType,
-								"cache":          types.BoolType,
-								"challenge":      types.StringType,
-								"comment":        types.StringType,
-								"paths":          types.SetType{ElemType: types.StringType},
-								"default_policy": types.StringType,
-								"ip_exceptions":  types.SetType{ElemType: types.StringType},
+								"active":                   types.BoolType,
+								"action":                   types.StringType,
+								"cache":                    types.BoolType,
+								"challenge":                types.StringType,
+								"comment":                  types.StringType,
+								"paths":                    types.SetType{ElemType: types.StringType},
+								"default_policy":           types.StringType,
+								"ip_exceptions":            types.SetType{ElemType: types.StringType},
+								"custom_pages_profile_uid": types.StringType,
 							},
 						},
 						[]attr.Value{},
@@ -791,6 +797,10 @@ func (r *siteResource) Read(ctx context.Context, req resource.ReadRequest, resp 
 			IpExceptions:  []types.String{},
 		}
 
+		if rule.CustomPagesProfile != nil {
+			r.CustomPagesProfileUid = types.StringValue(rule.CustomPagesProfile.Uid)
+		}
+
 		for _, path := range rule.Paths {
 			r.Paths = append(r.Paths, types.StringValue(path))
 		}
@@ -965,6 +975,11 @@ func toOgoSite(plan *SiteResourceModel, diagnostics *diag.Diagnostics) *ogosecur
 			Paths:         []string{},
 			DefaultPolicy: rule.DefaultPolicy.ValueString(),
 			IpExceptions:  []string{},
+		}
+		if rule.CustomPagesProfileUid.ValueString() != "" {
+			r.CustomPagesProfile = &ogosecurity.Uid{
+				Uid: rule.CustomPagesProfileUid.ValueString(),
+			}
 		}
 
 		for _, path := range rule.Paths {

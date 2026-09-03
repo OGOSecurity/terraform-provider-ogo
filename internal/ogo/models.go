@@ -3,6 +3,12 @@
 
 package ogosecurity
 
+type SiteDomainName struct {
+	DomainName string `json:"domainName"`
+}
+
+type SitesDomainNameResponse Page[SiteDomainName]
+
 // Site objects.
 type Site struct {
 	DomainName                string                     `json:"domainName"`
@@ -163,6 +169,12 @@ type Contract struct {
 type ContractHolder struct {
 	Code        string `json:"code"`
 	CompanyName string `json:"companyName"`
+}
+
+type Page[T any] struct {
+	Content []T  `json:"content"`
+	Count   int  `json:"totalElements"`
+	Last    bool `json:"last"`
 }
 
 type ContractsResponse struct {

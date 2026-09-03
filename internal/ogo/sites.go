@@ -7,10 +7,35 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
+	"slices"
 	"strings"
 )
 
-// Returns a specifc site.
+func (c *Client) GetAllSites() ([]SiteDomainName, error) {
+	var sites []SiteDomainName
+	var page *SitesDomainNameResponse
+	for page == nil || !page.Last {
+		req, err := http.NewRequest("GET", fmt.Sprintf("%s/sites?size=1000", c.HostBaseURL), nil)
+		if err != nil {
+			return nil, err
+		}
+
+		body, err := c.doRequest(req)
+		if err != nil {
+			return nil, err
+		}
+
+		err = json.Unmarshal(body, &page)
+		if err != nil {
+			return nil, err
+		}
+		sites = slices.Concat(sites, page.Content)
+	}
+
+	return sites, nil
+}
+
+// Returns a specific site.
 func (c *Client) GetSite(siteDomainName string) (*Site, error) {
 	req, err := http.NewRequest("GET", fmt.Sprintf("%s/sites/%s", c.HostBaseURL, siteDomainName), nil)
 	if err != nil {

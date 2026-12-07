@@ -17,8 +17,12 @@ stages:
 test:
   tags:
     - docker
-  image: registry-bss.adm.ogosecurity.lan/repository/bss/tf-provider-build:1.0.1
+  image: registry-bss.adm.ogosecurity.lan/repository/bss/tf-provider-build:1.17.3
   extends: .go-cache
   stage: test
   script:
     - make testacc
+
+include:
+  # Gitleaks template
+  - component: "$CI_SERVER_FQDN/to-be-continuous/gitleaks/gitlab-ci-gitleaks@2.9"

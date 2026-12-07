@@ -36,7 +36,7 @@ resource "ogo_shield_site" "foo_example_com" {
 resource "ogo_shield_site" "bar_example_com" {
   domain_name             = "bar.example.com"
   cluster_uid             = var.cluster_uid
-  secondary_cluster_uid   = "21ca5e20-9def-4087-a56c-7e56307606d6"
+  secondary_cluster_uid   = "7d41da0b-7dd3-4c8d-b00f-c811bf1a37ce"
   origin_server           = "172.18.1.11"
   origin_scheme           = "https"
   origin_skip_cert_verify = true
@@ -133,10 +133,12 @@ resource "ogo_shield_site" "bar_example_com" {
 - `active_customer_certificate` (Attributes) P12/PFX certificate to be used for this site. (see [below for nested schema](#nestedatt--active_customer_certificate))
 - `audit_mode` (Boolean) Enable audit mode. Requests are analyzed by Ogo Shield but never blocked (default: **false**).
 - `blacklisted_countries` (Set of String) List of countries to blacklist.
+- `blacklisted_ips` (Attributes Set) Blacklist mode for IPs. Requests from those IPs will always be blocked. (see [below for nested schema](#nestedatt--blacklisted_ips))
 - `brain_overrides` (Map of Number) List of brain parameters to override
 - `cache_enabled` (Boolean) Enable cache for this site if supported by cluster (default: **false**).
 - `cdn` (String) Select CDN to be used for this site if supported by cluster.
 - `contract_number` (String) Contract number to which the site is attached, only required if multiple contracts exist for this organization. List of available contracts can be retrieved from `ogo_shield_contrats` data source.
+- `custom_pages_profile_uid` (String) UID of custom pages profile to be applied to this site. List of available custom pages profiles and associated UID can be retrieved from `ogo_shield_custompagesprofiles` data source.
 - `force_https` (Boolean) Redirect HTTP request to HTTPS (default: **false**).
 - `hsts` (String) Enable HSTS (default: **hsts**). Supported values:
   * **hsts**: Enable HSTS
@@ -144,7 +146,6 @@ resource "ogo_shield_site" "bar_example_com" {
   * **hstsp**: Enable HSTS including subdomains and preloading
   * **none**: Disable HSTS.
 - `ip_exceptions` (Attributes Set) Passthrough mode for IPs. Requests from those IPs will never be blocked. (see [below for nested schema](#nestedatt--ip_exceptions))
-- `blacklisted_ips` (Attributes Set) Blacklist mode for IPs. Requests from those IPs will always be blocked. (see [below for nested schema](#nestedatt--ip_exceptions))
 - `log_export_enabled` (Boolean) Enable log export for this site (default: **false**).
 - `origin_mtls_enabled` (Boolean) Enable mTLS between Ogo and the origin server (default: **false**).
 - `origin_port` (Number) Port to be used to access the origin server. Must be defined only if different from standard HTTP port 443 or 80, otherwise let Ogo choose the correct port.
@@ -159,6 +160,7 @@ resource "ogo_shield_site" "bar_example_com" {
 - `remove_xforwarded` (Boolean) Remove X-Forwarded-* headers. (default: **false**).
 - `rewrite_rules` (Attributes List) Rewrite a path of your website. Rewrite rules are parsed in order of declaration. (see [below for nested schema](#nestedatt--rewrite_rules))
 - `rules` (Attributes List) Restrict access to given URLs. Rules are parsed in order of declaration. The engine stops at the first URL match. (see [below for nested schema](#nestedatt--rules))
+- `secondary_cluster_uid` (String) Secondary Cluster UID on which site is deployed (**force site recreation if modified**). List of available cluster and associated UID can be retrieved from `ogo_shield_clusters` data source.
 - `tags` (Set of String) List of tags.
 - `tlsoptions_uid` (String) UID of TLS options to be applied to this site. List of available TLS options and associated UID can be retrieved from `ogo_shield_tlsoptions` data source.
 - `url_exceptions` (Attributes Set) Passthrough mode on URL regular expressions. The matching requests will never be blocked. (see [below for nested schema](#nestedatt--url_exceptions))
@@ -174,6 +176,9 @@ resource "ogo_shield_site" "bar_example_com" {
 - `cluster_entrypoint_6` (String) IPv6 cluster entrypoint to which site the DNS record can be configured.
 - `cluster_entrypoint_cdn` (String) CDN entrypoint to which the site DNS record can be configured.
 - `last_updated` (String) Last resource updated by Terraform.
+- `secondary_cluster_entrypoint_4` (String) IPv4 entrypoint of secondary cluster to which the site DNS record can be configured.
+- `secondary_cluster_entrypoint_6` (String) IPv6 entrypoint of secondary cluster to which the site DNS record can be configured.
+- `secondary_cluster_entrypoint_cdn` (String) CDN entrypoint of secondary cluster to which the site DNS record can be configured.
 - `status` (String) Get site status. Available state:
   * **CREATED**: site just created, waiting for DNS to be configured for site domain name to redirect to Ogo Shield cluster.
   * **DNS_ERROR**: Partial DNS configuration.
@@ -201,6 +206,18 @@ Read-Only:
 
 - `cn` (String) Common name of this certificate.
 - `expired_at` (String) Expiration date of this certificate.
+
+
+<a id="nestedatt--blacklisted_ips"></a>
+### Nested Schema for `blacklisted_ips`
+
+Required:
+
+- `ip` (String) IP address list always blocked by Ogo Shield.
+
+Optional:
+
+- `comment` (String) Description associated with this IP list.
 
 
 <a id="nestedatt--ip_exceptions"></a>
@@ -234,9 +251,11 @@ Optional:
 
 Required:
 
+- `default_policy` (String) Default IP policy. Supported values:
+  * **allow**: allow request for all IPs, except those listed in ip_exceptions.
+  * **deny**: deny request for all IPs, except those listed in ip_exceptions.
+- `ip_exceptions` (Set of String) IP addresses exceptions list.
 - `paths` (Set of String) List of URL paths for which the rule is applied.
-- `default_policy` (String) Wether to "allow" or "deny" IPs by default.
-- `ip_exceptions` (Set of String) Authorized IP addresses list.
 
 Optional:
 
@@ -245,7 +264,12 @@ Optional:
   * **bypass**: Rule not analyzed by Ogo Shield brain.
 - `active` (Boolean) Flag to enable (**true**) or disable (**false**) rule. (default: **true**).
 - `cache` (Boolean) Enable or disable caching on this rule. Option can be used only if site caching is enabled. (default: **false**).
+- `challenge` (String) Ogo challenge type (default: **disabled**). Supported values:
+  * **disabled**: never issue a challenge.
+  * **managed**: let the brain decide when to issue a challenge.
+  * **forced**: always issue a challenge.
 - `comment` (String) Description associated with this rule.
+- `custom_pages_profile_uid` (String) UID of custom pages profile to be applied when the rule matches. List of available custom pages profiles and associated UID can be retrieved from `ogo_shield_custompagesprofiles` data source.
 
 
 <a id="nestedatt--url_exceptions"></a>

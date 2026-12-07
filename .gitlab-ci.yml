@@ -17,7 +17,7 @@ stages:
 test:
   tags:
     - docker
-  image: registry-bss.adm.ogosecurity.lan/repository/bss/tf-provider-build:1.17.3
+  image: $DOCKER_TF_IMAGE:1.17.3
   extends: .go-cache
   stage: test
   script:

@@ -1,3 +1,6 @@
+// Copyright (c) OGO Security, Inc.
+// SPDX-License-Identifier: MPL-2.0
+
 package provider
 
 import (

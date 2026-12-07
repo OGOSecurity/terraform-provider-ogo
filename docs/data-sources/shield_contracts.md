@@ -30,7 +30,7 @@ data "ogo_shield_contracts" "contracts" {}
 
 Read-Only:
 
+- `cdn_enabled` (Boolean) Whether sites invoiced on the contract are allowed to use the CDN.
 - `name` (String) Name of the contract.
 - `number` (String) Number used to reference this contract.
-- `cdn_enabled` (Boolean) Whether sites invoiced on the contract can use the CDN
-- `secondary_cluster_enabled` (Boolean) Whether sites invoiced on the contract can use a secondary cluster
+- `secondary_cluster_enabled` (Boolean) Whether sites invoiced on the contract are allowed to use a secondary cluster.

@@ -16,6 +16,7 @@ resource "ogo_shield_site" "foo_example_com" {
 resource "ogo_shield_site" "bar_example_com" {
   domain_name             = "bar.example.com"
   cluster_uid             = var.cluster_uid
+  secondary_cluster_uid   = "7d41da0b-7dd3-4c8d-b00f-c811bf1a37ce"
   origin_server           = "172.18.1.11"
   origin_scheme           = "https"
   origin_skip_cert_verify = true
@@ -52,14 +53,17 @@ resource "ogo_shield_site" "bar_example_com" {
   ]
   rules = [
     {
-      comment         = "Admin from office"
-      paths           = ["/admin", "/wp-admin"]
-      whitelisted_ips = ["fded:b552:6f7e:fc6f::/64", "10.10.9.0/24"]
+      comment        = "Admin from office"
+      paths          = ["/admin", "/wp-admin"]
+      default_policy = "allow"
+      ip_exceptions  = ["fded:b552:6f7e:fc6f::/64", "10.10.9.0/24"]
+      challenge      = "forced"
     },
     {
-      comment         = "Monitoring from office"
-      paths           = ["/monitor"]
-      whitelisted_ips = ["10.10.10.1/32"]
+      comment        = "Monitoring from office"
+      paths          = ["/monitor"]
+      default_policy = "deny"
+      ip_exceptions  = ["10.10.10.1/32"]
     }
   ]
   url_exceptions = [
@@ -80,6 +84,16 @@ resource "ogo_shield_site" "bar_example_com" {
     {
       ip      = "fda1:a9bb:d292:ada6::/64"
       comment = "Home IPv6"
+    },
+  ]
+  blacklisted_ips = [
+    {
+      ip      = "1.2.3.4/28"
+      comment = "Attacker IPv4"
+    },
+    {
+      ip      = "fda1:a9bb:d292:1234::/64"
+      comment = "Attacker IPv6"
     },
   ]
 }

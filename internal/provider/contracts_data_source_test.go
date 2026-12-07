@@ -10,7 +10,10 @@ import (
 )
 
 func TestAccContractsDataSource(t *testing.T) {
-	providerConfig := testAccProviderConfig()
+	providerConfig := testAccProviderConfig(t)
+
+	contractNumber := getenv(t, "OGO_CONTRACT_NUMBER")
+	contractName := getenv(t, "OGO_CONTRACT_NAME")
 
 	resource.Test(t, resource.TestCase{
 		ProtoV6ProviderFactories: testAccProtoV6ProviderFactories,
@@ -18,8 +21,10 @@ func TestAccContractsDataSource(t *testing.T) {
 			{
 				Config: providerConfig + `data "ogo_shield_contracts" "test" {}`,
 				Check: resource.ComposeAggregateTestCheckFunc(
-					resource.TestCheckResourceAttr("data.ogo_shield_contracts.test", "contracts.0.number", "unitt-40466"),
-					resource.TestCheckResourceAttr("data.ogo_shield_contracts.test", "contracts.0.name", "UnitTest-Terraform"),
+					resource.TestCheckResourceAttr("data.ogo_shield_contracts.test", "contracts.0.number", contractNumber),
+					resource.TestCheckResourceAttr("data.ogo_shield_contracts.test", "contracts.0.name", contractName),
+					resource.TestCheckResourceAttrSet("data.ogo_shield_contracts.test", "contracts.0.cdn_enabled"),
+					resource.TestCheckResourceAttrSet("data.ogo_shield_contracts.test", "contracts.0.secondary_cluster_enabled"),
 				),
 			},
 		},

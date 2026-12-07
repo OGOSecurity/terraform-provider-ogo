@@ -4,19 +4,15 @@
 package provider
 
 import (
-	"os"
 	"testing"
 
 	"github.com/hashicorp/terraform-plugin-testing/helper/resource"
 )
 
 func TestAccTlsOptionsDataSource(t *testing.T) {
-	providerConfig := testAccProviderConfig()
+	providerConfig := testAccProviderConfig(t)
 
-	tlsOptionsUid := os.Getenv("OGO_TLSOPTIONS_UID")
-	if tlsOptionsUid == "" {
-		t.Errorf("OGO_TLSOPTIONS_UID must be set")
-	}
+	tlsOptionsUid := getenv(t, "OGO_TLSOPTIONS_UID")
 
 	resource.Test(t, resource.TestCase{
 		ProtoV6ProviderFactories: testAccProtoV6ProviderFactories,

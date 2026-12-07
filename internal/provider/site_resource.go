@@ -16,6 +16,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework-validators/int32validator"
 	"github.com/hashicorp/terraform-plugin-framework-validators/stringvalidator"
 	"github.com/hashicorp/terraform-plugin-framework/attr"
+	"github.com/hashicorp/terraform-plugin-framework/diag"
 	"github.com/hashicorp/terraform-plugin-framework/path"
 	"github.com/hashicorp/terraform-plugin-framework/resource"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema"
@@ -27,6 +28,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/stringdefault"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/stringplanmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/schema/validator"
+	"github.com/hashicorp/terraform-plugin-framework/tfsdk"
 	"github.com/hashicorp/terraform-plugin-framework/types"
 )
 
@@ -39,38 +41,43 @@ var (
 
 // SiteResourceModel maps the resource schema data.
 type SiteResourceModel struct {
-	DomainName                types.String                    `tfsdk:"domain_name"`
-	ClusterUid                types.String                    `tfsdk:"cluster_uid"`
-	ClusterEntrypoint4        types.String                    `tfsdk:"cluster_entrypoint_4"`
-	ClusterEntrypoint6        types.String                    `tfsdk:"cluster_entrypoint_6"`
-	ClusterEntrypointCdn      types.String                    `tfsdk:"cluster_entrypoint_cdn"`
-	ContractNumber            types.String                    `tfsdk:"contract_number"`
-	OriginServer              types.String                    `tfsdk:"origin_server"`
-	OriginScheme              types.String                    `tfsdk:"origin_scheme"`
-	OriginPort                types.Int32                     `tfsdk:"origin_port"`
-	OriginSkipCertVerify      types.Bool                      `tfsdk:"origin_skip_cert_verify"`
-	OriginMtlsEnabled         types.Bool                      `tfsdk:"origin_mtls_enabled"`
-	RemoveXForwarded          types.Bool                      `tfsdk:"remove_xforwarded"`
-	LogExportEnabled          types.Bool                      `tfsdk:"log_export_enabled"`
-	CacheEnabled              types.Bool                      `tfsdk:"cache_enabled"`
-	Status                    types.String                    `tfsdk:"status"`
-	Cdn                       types.String                    `tfsdk:"cdn"`
-	CdnStatus                 types.String                    `tfsdk:"cdn_status"`
-	ForceHttps                types.Bool                      `tfsdk:"force_https"`
-	AuditMode                 types.Bool                      `tfsdk:"audit_mode"`
-	PassthroughMode           types.Bool                      `tfsdk:"passthrough_mode"`
-	Hsts                      types.String                    `tfsdk:"hsts"`
-	PassTlsClientCert         types.String                    `tfsdk:"pass_tls_client_cert"`
-	TlsOptionsUid             types.String                    `tfsdk:"tlsoptions_uid"`
-	BrainOverrides            types.Map                       `tfsdk:"brain_overrides"`
-	ActiveCustomerCertificate *ActiveCustomerCertificateModel `tfsdk:"active_customer_certificate"`
-	BlacklistedCountries      []types.String                  `tfsdk:"blacklisted_countries"`
-	IpExceptions              []IpExceptionModel              `tfsdk:"ip_exceptions"`
-	UrlExceptions             []UrlExceptionModel             `tfsdk:"url_exceptions"`
-	RewriteRules              []RewriteRuleModel              `tfsdk:"rewrite_rules"`
-	Rules                     []RuleModel                     `tfsdk:"rules"`
-	Tags                      []types.String                  `tfsdk:"tags"`
-	LastUpdated               types.String                    `tfsdk:"last_updated"`
+	DomainName                    types.String                    `tfsdk:"domain_name"`
+	ClusterUid                    types.String                    `tfsdk:"cluster_uid"`
+	ClusterEntrypoint4            types.String                    `tfsdk:"cluster_entrypoint_4"`
+	ClusterEntrypoint6            types.String                    `tfsdk:"cluster_entrypoint_6"`
+	ClusterEntrypointCdn          types.String                    `tfsdk:"cluster_entrypoint_cdn"`
+	SecondaryClusterUid           types.String                    `tfsdk:"secondary_cluster_uid"`
+	SecondaryClusterEntrypoint4   types.String                    `tfsdk:"secondary_cluster_entrypoint_4"`
+	SecondaryClusterEntrypoint6   types.String                    `tfsdk:"secondary_cluster_entrypoint_6"`
+	SecondaryClusterEntrypointCdn types.String                    `tfsdk:"secondary_cluster_entrypoint_cdn"`
+	ContractNumber                types.String                    `tfsdk:"contract_number"`
+	OriginServer                  types.String                    `tfsdk:"origin_server"`
+	OriginScheme                  types.String                    `tfsdk:"origin_scheme"`
+	OriginPort                    types.Int32                     `tfsdk:"origin_port"`
+	OriginSkipCertVerify          types.Bool                      `tfsdk:"origin_skip_cert_verify"`
+	OriginMtlsEnabled             types.Bool                      `tfsdk:"origin_mtls_enabled"`
+	RemoveXForwarded              types.Bool                      `tfsdk:"remove_xforwarded"`
+	LogExportEnabled              types.Bool                      `tfsdk:"log_export_enabled"`
+	CacheEnabled                  types.Bool                      `tfsdk:"cache_enabled"`
+	Status                        types.String                    `tfsdk:"status"`
+	Cdn                           types.String                    `tfsdk:"cdn"`
+	CdnStatus                     types.String                    `tfsdk:"cdn_status"`
+	ForceHttps                    types.Bool                      `tfsdk:"force_https"`
+	AuditMode                     types.Bool                      `tfsdk:"audit_mode"`
+	PassthroughMode               types.Bool                      `tfsdk:"passthrough_mode"`
+	Hsts                          types.String                    `tfsdk:"hsts"`
+	PassTlsClientCert             types.String                    `tfsdk:"pass_tls_client_cert"`
+	TlsOptionsUid                 types.String                    `tfsdk:"tlsoptions_uid"`
+	BrainOverrides                types.Map                       `tfsdk:"brain_overrides"`
+	ActiveCustomerCertificate     *ActiveCustomerCertificateModel `tfsdk:"active_customer_certificate"`
+	BlacklistedCountries          []types.String                  `tfsdk:"blacklisted_countries"`
+	IpExceptions                  []IpExceptionModel              `tfsdk:"ip_exceptions"`
+	BlacklistedIps                []IpExceptionModel              `tfsdk:"blacklisted_ips"`
+	UrlExceptions                 []UrlExceptionModel             `tfsdk:"url_exceptions"`
+	RewriteRules                  []RewriteRuleModel              `tfsdk:"rewrite_rules"`
+	Rules                         []RuleModel                     `tfsdk:"rules"`
+	Tags                          []types.String                  `tfsdk:"tags"`
+	LastUpdated                   types.String                    `tfsdk:"last_updated"`
 }
 
 type ActiveCustomerCertificateModel struct {
@@ -90,12 +97,14 @@ type RewriteRuleModel struct {
 }
 
 type RuleModel struct {
-	Active         types.Bool     `tfsdk:"active"`
-	Action         types.String   `tfsdk:"action"`
-	Cache          types.Bool     `tfsdk:"cache"`
-	Comment        types.String   `tfsdk:"comment"`
-	Paths          []types.String `tfsdk:"paths"`
-	WhitelistedIps []types.String `tfsdk:"whitelisted_ips"`
+	Active        types.Bool     `tfsdk:"active"`
+	Action        types.String   `tfsdk:"action"`
+	Cache         types.Bool     `tfsdk:"cache"`
+	Challenge     types.String   `tfsdk:"challenge"`
+	Comment       types.String   `tfsdk:"comment"`
+	Paths         []types.String `tfsdk:"paths"`
+	DefaultPolicy types.String   `tfsdk:"default_policy"`
+	IpExceptions  []types.String `tfsdk:"ip_exceptions"`
 }
 
 type UrlExceptionModel struct {
@@ -152,6 +161,25 @@ func (r *siteResource) Schema(_ context.Context, _ resource.SchemaRequest, resp 
 			"cluster_entrypoint_cdn": schema.StringAttribute{
 				Computed:    true,
 				Description: "CDN entrypoint to which the site DNS record can be configured.",
+			},
+			"secondary_cluster_uid": schema.StringAttribute{
+				Optional:    true,
+				Description: "Secondary Cluster UID on which site is deployed (**force site recreation if modified**). List of available cluster and associated UID can be retrieved from `ogo_shield_clusters` data source.",
+				PlanModifiers: []planmodifier.String{
+					stringplanmodifier.RequiresReplace(),
+				},
+			},
+			"secondary_cluster_entrypoint_4": schema.StringAttribute{
+				Computed:    true,
+				Description: "IPv4 entrypoint of secondary cluster to which the site DNS record can be configured.",
+			},
+			"secondary_cluster_entrypoint_6": schema.StringAttribute{
+				Computed:    true,
+				Description: "IPv6 entrypoint of secondary cluster to which the site DNS record can be configured.",
+			},
+			"secondary_cluster_entrypoint_cdn": schema.StringAttribute{
+				Computed:    true,
+				Description: "CDN entrypoint of secondary cluster to which the site DNS record can be configured.",
 			},
 			"contract_number": schema.StringAttribute{
 				Optional:    true,
@@ -377,6 +405,34 @@ func (r *siteResource) Schema(_ context.Context, _ resource.SchemaRequest, resp 
 					),
 				),
 			},
+			"blacklisted_ips": schema.SetNestedAttribute{
+				Optional:    true,
+				Computed:    true,
+				Description: "Blacklist mode for IPs. Requests from those IPs will always be blocked.",
+				NestedObject: schema.NestedAttributeObject{
+					Attributes: map[string]schema.Attribute{
+						"ip": schema.StringAttribute{
+							Required:    true,
+							Description: "IP address list always blocked by Ogo Shield.",
+						},
+						"comment": schema.StringAttribute{
+							Optional:    true,
+							Description: "Description associated with this IP list.",
+						},
+					},
+				},
+				Default: setdefault.StaticValue(
+					types.SetValueMust(
+						types.ObjectType{
+							AttrTypes: map[string]attr.Type{
+								"ip":      types.StringType,
+								"comment": types.StringType,
+							},
+						},
+						[]attr.Value{},
+					),
+				),
+			},
 			"rewrite_rules": schema.ListNestedAttribute{
 				Optional:    true,
 				Computed:    true,
@@ -446,6 +502,18 @@ func (r *siteResource) Schema(_ context.Context, _ resource.SchemaRequest, resp 
 							Description: "Enable or disable caching on this rule. Option can be used only if site caching is enabled. (default: **false**).",
 							Default:     booldefault.StaticBool(false),
 						},
+						"challenge": schema.StringAttribute{
+							Optional: true,
+							Computed: true,
+							Description: "Ogo challenge type (default: **disabled**). Supported values:\n" +
+								"  * **disabled**: never issue a challenge.\n" +
+								"  * **managed**: let the brain decide when to issue a challenge.\n" +
+								"  * **forced**: always issue a challenge.",
+							Default: stringdefault.StaticString("disabled"),
+							Validators: []validator.String{
+								stringvalidator.OneOf("disabled", "managed", "forced"),
+							},
+						},
 						"comment": schema.StringAttribute{
 							Optional:    true,
 							Description: "Description associated with this rule.",
@@ -455,9 +523,15 @@ func (r *siteResource) Schema(_ context.Context, _ resource.SchemaRequest, resp 
 							Description: "List of URL paths for which the rule is applied.",
 							ElementType: types.StringType,
 						},
-						"whitelisted_ips": schema.SetAttribute{
+						"default_policy": schema.StringAttribute{
+							Required: true,
+							Description: "Default IP policy. Supported values:\n" +
+								"  * **allow**: allow request for all IPs, except those listed in ip_exceptions.\n" +
+								"  * **deny**: deny request for all IPs, except those listed in ip_exceptions.",
+						},
+						"ip_exceptions": schema.SetAttribute{
 							Required:    true,
-							Description: "Authorized IP addresses list.",
+							Description: "IP addresses exceptions list.",
 							ElementType: types.StringType,
 						},
 					},
@@ -466,12 +540,14 @@ func (r *siteResource) Schema(_ context.Context, _ resource.SchemaRequest, resp 
 					types.ListValueMust(
 						types.ObjectType{
 							AttrTypes: map[string]attr.Type{
-								"active":          types.BoolType,
-								"action":          types.StringType,
-								"cache":           types.BoolType,
-								"comment":         types.StringType,
-								"paths":           types.SetType{ElemType: types.StringType},
-								"whitelisted_ips": types.SetType{ElemType: types.StringType},
+								"active":         types.BoolType,
+								"action":         types.StringType,
+								"cache":          types.BoolType,
+								"challenge":      types.StringType,
+								"comment":        types.StringType,
+								"paths":          types.SetType{ElemType: types.StringType},
+								"default_policy": types.StringType,
+								"ip_exceptions":  types.SetType{ElemType: types.StringType},
 							},
 						},
 						[]attr.Value{},
@@ -555,195 +631,7 @@ func (r *siteResource) Configure(_ context.Context, req resource.ConfigureReques
 
 // Create creates the resource and sets the initial Terraform state.
 func (r *siteResource) Create(ctx context.Context, req resource.CreateRequest, resp *resource.CreateResponse) {
-	// Retrieve values from plan
-	var plan SiteResourceModel
-	diags := req.Plan.Get(ctx, &plan)
-	resp.Diagnostics.Append(diags...)
-	if resp.Diagnostics.HasError() {
-		return
-	}
-
-	// Create new site
-	var tlsOpt *ogosecurity.TlsOptions
-	s := ogosecurity.Site{
-		DomainName: plan.DomainName.ValueString(),
-		Cluster: ogosecurity.Cluster{
-			Uid: plan.ClusterUid.ValueString(),
-		},
-		OriginServer:         plan.OriginServer.ValueString(),
-		OriginScheme:         plan.OriginScheme.ValueString(),
-		OriginMtlsEnabled:    plan.OriginMtlsEnabled.ValueBool(),
-		OriginSkipCertVerify: plan.OriginSkipCertVerify.ValueBool(),
-		RemoveXForwarded:     plan.RemoveXForwarded.ValueBool(),
-		ForceHttps:           plan.ForceHttps.ValueBool(),
-		AuditMode:            plan.AuditMode.ValueBool(),
-		PassthroughMode:      plan.PassthroughMode.ValueBool(),
-		Hsts:                 plan.Hsts.ValueString(),
-		LogExportEnabled:     plan.LogExportEnabled.ValueBool(),
-		CacheEnabled:         plan.CacheEnabled.ValueBool(),
-		Status:               plan.Status.ValueString(),
-		Cdn:                  plan.Cdn.ValueStringPointer(),
-		OriginPort:           plan.OriginPort.ValueInt32Pointer(),
-		PassTlsClientCert:    plan.PassTlsClientCert.ValueString(),
-		TlsOptions:           tlsOpt,
-	}
-
-	// Certificate
-	if plan.ActiveCustomerCertificate != nil {
-		if plan.ActiveCustomerCertificate.P12File.ValueString() != "" &&
-			plan.ActiveCustomerCertificate.P12Content64.ValueString() != "" {
-			resp.Diagnostics.AddError(
-				"attribute conflicts in active_customer_certificate",
-				"p12_file and p12_content64 attribute can't be used at same time",
-			)
-			return
-		}
-
-		p12_content64 := ""
-		if plan.ActiveCustomerCertificate.P12File.ValueString() != "" {
-			p12Data, err := os.ReadFile(plan.ActiveCustomerCertificate.P12File.ValueString())
-			if err != nil {
-				resp.Diagnostics.AddError(
-					"failed to read P12/PFX file",
-					"Could not read P12/PFX file, unexpected error: "+err.Error(),
-				)
-				return
-			}
-			p12_content64 = base64.StdEncoding.EncodeToString(p12Data)
-		} else if plan.ActiveCustomerCertificate.P12Content64.ValueString() != "" {
-			p12_content64 = plan.ActiveCustomerCertificate.P12Content64.ValueString()
-		}
-
-		s.ActiveCustomerCertificate = &ogosecurity.ActiveCustomerCertificate{
-			P12: ogosecurity.CertificateP12{
-				Data:     p12_content64,
-				Password: plan.ActiveCustomerCertificate.P12Password.ValueString(),
-			},
-		}
-	}
-
-	// Contract
-	if plan.ContractNumber.ValueString() != "" {
-		s.Contract = &ogosecurity.Contract{
-			Number: plan.ContractNumber.ValueString(),
-		}
-	}
-
-	// TLS Options
-	if plan.TlsOptionsUid.ValueString() != "" {
-		s.TlsOptions = &ogosecurity.TlsOptions{
-			Uid: plan.TlsOptionsUid.ValueString(),
-		}
-	}
-
-	// Blacklist Countries
-	s.BlacklistedCountries = []string{}
-	for _, country := range plan.BlacklistedCountries {
-		s.BlacklistedCountries = append(s.BlacklistedCountries, country.ValueString())
-	}
-
-	// Brain parameters overrides
-	s.BrainOverrides = make(map[string]float64)
-	for brainParam, brainVal := range plan.BrainOverrides.Elements() {
-		val, err := strconv.ParseFloat(brainVal.String(), 64)
-		if err != nil {
-			resp.Diagnostics.AddError(
-				"Error updating site",
-				"Invalid brain parameter float value, "+brainVal.String()+" unexpected error: "+err.Error(),
-			)
-			return
-		}
-		s.BrainOverrides[brainParam] = val
-	}
-
-	// IP Exceptions
-	s.IpExceptions = []ogosecurity.IpException{}
-	for _, wlip := range plan.IpExceptions {
-		s.IpExceptions = append(s.IpExceptions, ogosecurity.IpException{
-			Ip:      wlip.Ip.ValueString(),
-			Comment: wlip.Comment.ValueString(),
-		})
-	}
-
-	// Rewrite Rules
-	s.RewriteRules = []ogosecurity.RewriteRule{}
-	for _, rewrite := range plan.RewriteRules {
-		s.RewriteRules = append(s.RewriteRules, ogosecurity.RewriteRule{
-			Active:             rewrite.Active.ValueBool(),
-			Comment:            rewrite.Comment.ValueString(),
-			RewriteSource:      rewrite.RewriteSource.ValueString(),
-			RewriteDestination: rewrite.RewriteDestination.ValueString(),
-		})
-	}
-
-	// Rules access
-	s.Rules = []ogosecurity.Rule{}
-	for _, rule := range plan.Rules {
-		r := ogosecurity.Rule{
-			Active:         rule.Active.ValueBool(),
-			Action:         rule.Action.ValueString(),
-			Cache:          rule.Cache.ValueBool(),
-			Comment:        rule.Comment.ValueString(),
-			Paths:          []string{},
-			WhitelistedIps: []string{},
-		}
-
-		for _, path := range rule.Paths {
-			r.Paths = append(r.Paths, path.ValueString())
-		}
-
-		for _, ip := range rule.WhitelistedIps {
-			r.WhitelistedIps = append(r.WhitelistedIps, ip.ValueString())
-		}
-
-		s.Rules = append(s.Rules, r)
-	}
-
-	// URL Exceptions
-	s.UrlExceptions = []ogosecurity.UrlException{}
-	for _, url := range plan.UrlExceptions {
-		s.UrlExceptions = append(s.UrlExceptions, ogosecurity.UrlException{
-			Path:    url.Path.ValueString(),
-			Comment: url.Comment.ValueString(),
-		})
-	}
-
-	// Tags
-	s.Tags = []string{}
-	for _, tag := range plan.Tags {
-		s.Tags = append(s.Tags, tag.ValueString())
-	}
-
-	site, err := r.client.CreateSite(s)
-	if err != nil {
-		resp.Diagnostics.AddError(
-			"Error creating site",
-			"Could not create site, unexpected error: "+err.Error(),
-		)
-		return
-	}
-
-	// Map response body to schema and populate Computed attribute values
-	plan.ClusterEntrypoint4 = types.StringValue(site.Cluster.Entrypoint4)
-	plan.ClusterEntrypoint6 = types.StringValue(site.Cluster.Entrypoint6)
-	if plan.ActiveCustomerCertificate != nil {
-		plan.ActiveCustomerCertificate.Cn = types.StringValue(site.ActiveCustomerCertificate.Cn)
-		plan.ActiveCustomerCertificate.ExpiredAt = types.StringValue(site.ActiveCustomerCertificate.ExpiredAt)
-		plan.ActiveCustomerCertificate.Hash = types.StringValue(site.ActiveCustomerCertificate.Hash)
-	}
-	if plan.Cdn.String() != "" {
-		plan.ClusterEntrypointCdn = types.StringValue(site.Cluster.EntrypointCdn)
-		plan.CdnStatus = types.StringPointerValue(site.CdnStatus)
-	}
-	plan.Status = types.StringValue(site.Status)
-	plan.LastUpdated = types.StringValue(time.Now().Format(time.RFC850))
-
-	// Set state to fully populated data
-	diags = resp.State.Set(ctx, plan)
-	resp.Diagnostics.Append(diags...)
-	if resp.Diagnostics.HasError() {
-		return
-	}
+	syncSite(ctx, &req.Plan, &resp.Diagnostics, &resp.State, "create", r.client.CreateSite)
 }
 
 // Read refreshes the Terraform state with the latest data.
@@ -768,6 +656,24 @@ func (r *siteResource) Read(ctx context.Context, req resource.ReadRequest, resp 
 
 	// Overwrite properties with refreshed state
 	state.ClusterUid = types.StringValue(site.Cluster.Uid)
+	if site.SecondaryCluster != nil {
+		state.SecondaryClusterUid = types.StringValue(site.SecondaryCluster.Uid)
+		if site.SecondaryCluster.Entrypoint4 != "" {
+			state.SecondaryClusterEntrypoint4 = types.StringPointerValue(&site.SecondaryCluster.Entrypoint4)
+		} else {
+			state.SecondaryClusterEntrypoint4 = types.StringNull()
+		}
+		if site.SecondaryCluster.Entrypoint6 != "" {
+			state.SecondaryClusterEntrypoint6 = types.StringPointerValue(&site.SecondaryCluster.Entrypoint6)
+		} else {
+			state.SecondaryClusterEntrypoint6 = types.StringNull()
+		}
+		if site.SecondaryCluster.EntrypointCdn != "" {
+			state.SecondaryClusterEntrypointCdn = types.StringPointerValue(&site.SecondaryCluster.EntrypointCdn)
+		} else {
+			state.SecondaryClusterEntrypointCdn = types.StringNull()
+		}
+	}
 	state.ClusterEntrypoint4 = types.StringValue(site.Cluster.Entrypoint4)
 	state.ClusterEntrypoint6 = types.StringValue(site.Cluster.Entrypoint6)
 	state.ClusterEntrypointCdn = types.StringValue(site.Cluster.EntrypointCdn)
@@ -839,6 +745,15 @@ func (r *siteResource) Read(ctx context.Context, req resource.ReadRequest, resp 
 		})
 	}
 
+	// Blacklisted IPs
+	state.BlacklistedIps = []IpExceptionModel{}
+	for _, ipException := range site.BlacklistedIps {
+		state.BlacklistedIps = append(state.BlacklistedIps, IpExceptionModel{
+			Ip:      types.StringValue(ipException.Ip),
+			Comment: types.StringValue(ipException.Comment),
+		})
+	}
+
 	// Rewrite rules
 	state.RewriteRules = []RewriteRuleModel{}
 	for _, rewrite := range site.RewriteRules {
@@ -854,20 +769,22 @@ func (r *siteResource) Read(ctx context.Context, req resource.ReadRequest, resp 
 	state.Rules = []RuleModel{}
 	for _, rule := range site.Rules {
 		r := RuleModel{
-			Active:         types.BoolValue(rule.Active),
-			Action:         types.StringValue(rule.Action),
-			Cache:          types.BoolValue(rule.Cache),
-			Comment:        types.StringValue(rule.Comment),
-			Paths:          []types.String{},
-			WhitelistedIps: []types.String{},
+			Active:        types.BoolValue(rule.Active),
+			Action:        types.StringValue(rule.Action),
+			Cache:         types.BoolValue(rule.Cache),
+			Challenge:     types.StringPointerValue(rule.Challenge),
+			Comment:       types.StringValue(rule.Comment),
+			Paths:         []types.String{},
+			DefaultPolicy: types.StringValue(rule.DefaultPolicy),
+			IpExceptions:  []types.String{},
 		}
 
 		for _, path := range rule.Paths {
 			r.Paths = append(r.Paths, types.StringValue(path))
 		}
 
-		for _, ip := range rule.WhitelistedIps {
-			r.WhitelistedIps = append(r.WhitelistedIps, types.StringValue(ip))
+		for _, ip := range rule.IpExceptions {
+			r.IpExceptions = append(r.IpExceptions, types.StringValue(ip))
 		}
 
 		state.Rules = append(state.Rules, r)
@@ -898,15 +815,45 @@ func (r *siteResource) Read(ctx context.Context, req resource.ReadRequest, resp 
 
 // Update updates the resource and sets the updated Terraform state on success.
 func (r *siteResource) Update(ctx context.Context, req resource.UpdateRequest, resp *resource.UpdateResponse) {
+	syncSite(ctx, &req.Plan, &resp.Diagnostics, &resp.State, "update", r.client.UpdateSite)
+}
+
+type syncFunc = func(site ogosecurity.Site) (*ogosecurity.Site, error)
+
+func syncSite(ctx context.Context, reqPlan *tfsdk.Plan, respDiagnostics *diag.Diagnostics, respState *tfsdk.State, opName string, syncFn syncFunc) {
 	// Retrieve values from plan
 	var plan SiteResourceModel
-	diags := req.Plan.Get(ctx, &plan)
-	resp.Diagnostics.Append(diags...)
-	if resp.Diagnostics.HasError() {
+	diags := reqPlan.Get(ctx, &plan)
+	respDiagnostics.Append(diags...)
+	if diags.HasError() {
 		return
 	}
 
-	// Create new site
+	ogoSite := toOgoSite(&plan, respDiagnostics)
+	if ogoSite == nil {
+		return
+	}
+
+	site, err := syncFn(*ogoSite)
+	if err != nil {
+		respDiagnostics.AddError(
+			"Error "+opName+" site",
+			"Could not "+opName+" site, unexpected error: "+err.Error(),
+		)
+		return
+	}
+
+	updatePlan(&plan, site, respDiagnostics)
+
+	// Set state to fully populated data
+	diags = respState.Set(ctx, plan)
+	respDiagnostics.Append(diags...)
+	if respDiagnostics.HasError() {
+		return
+	}
+}
+
+func toOgoSite(plan *SiteResourceModel, diagnostics *diag.Diagnostics) *ogosecurity.Site {
 	var tlsOpt *ogosecurity.TlsOptions
 	s := ogosecurity.Site{
 		DomainName: plan.DomainName.ValueString(),
@@ -929,33 +876,41 @@ func (r *siteResource) Update(ctx context.Context, req resource.UpdateRequest, r
 		OriginPort:           plan.OriginPort.ValueInt32Pointer(),
 		PassTlsClientCert:    plan.PassTlsClientCert.ValueString(),
 		TlsOptions:           tlsOpt,
+		IpExceptions:         toIpExceptions(plan.IpExceptions),
+		BlacklistedIps:       toIpExceptions(plan.BlacklistedIps),
+	}
+	if plan.SecondaryClusterUid.ValueString() != "" {
+		s.SecondaryCluster = &ogosecurity.Cluster{
+			Uid: plan.SecondaryClusterUid.ValueString(),
+		}
 	}
 
 	// Certificate
 	if plan.ActiveCustomerCertificate != nil {
 		if plan.ActiveCustomerCertificate.P12File.ValueString() != "" &&
 			plan.ActiveCustomerCertificate.P12Content64.ValueString() != "" {
-			resp.Diagnostics.AddError(
+			diagnostics.AddError(
 				"attribute conflicts in active_customer_certificate",
 				"p12_file and p12_content64 attribute can't be used at same time",
 			)
-			return
+			return nil
 		}
 
 		p12_content64 := ""
 		if plan.ActiveCustomerCertificate.P12File.ValueString() != "" {
 			p12Data, err := os.ReadFile(plan.ActiveCustomerCertificate.P12File.ValueString())
 			if err != nil {
-				resp.Diagnostics.AddError(
-					"failed to read certificate",
-					"Could not read certificate file, unexpected error: "+err.Error(),
+				diagnostics.AddError(
+					"failed to read P12/PFX file",
+					"Could not read P12/PFX file, unexpected error: "+err.Error(),
 				)
-				return
+				return nil
 			}
 			p12_content64 = base64.StdEncoding.EncodeToString(p12Data)
 		} else if plan.ActiveCustomerCertificate.P12Content64.ValueString() != "" {
 			p12_content64 = plan.ActiveCustomerCertificate.P12Content64.ValueString()
 		}
+
 		s.ActiveCustomerCertificate = &ogosecurity.ActiveCustomerCertificate{
 			P12: ogosecurity.CertificateP12{
 				Data:     p12_content64,
@@ -989,22 +944,13 @@ func (r *siteResource) Update(ctx context.Context, req resource.UpdateRequest, r
 	for brainParam, brainVal := range plan.BrainOverrides.Elements() {
 		val, err := strconv.ParseFloat(brainVal.String(), 64)
 		if err != nil {
-			resp.Diagnostics.AddError(
+			diagnostics.AddError(
 				"Error updating site",
 				"Invalid brain parameter float value, "+brainVal.String()+" unexpected error: "+err.Error(),
 			)
-			return
+			return nil
 		}
 		s.BrainOverrides[brainParam] = val
-	}
-
-	// IP Exceptions
-	s.IpExceptions = []ogosecurity.IpException{}
-	for _, wlip := range plan.IpExceptions {
-		s.IpExceptions = append(s.IpExceptions, ogosecurity.IpException{
-			Ip:      wlip.Ip.ValueString(),
-			Comment: wlip.Comment.ValueString(),
-		})
 	}
 
 	// Rewrite Rules
@@ -1018,24 +964,26 @@ func (r *siteResource) Update(ctx context.Context, req resource.UpdateRequest, r
 		})
 	}
 
-	// Rules access
+	// Access rules
 	s.Rules = []ogosecurity.Rule{}
 	for _, rule := range plan.Rules {
 		r := ogosecurity.Rule{
-			Active:         rule.Active.ValueBool(),
-			Action:         rule.Action.ValueString(),
-			Cache:          rule.Cache.ValueBool(),
-			Comment:        rule.Comment.ValueString(),
-			Paths:          []string{},
-			WhitelistedIps: []string{},
+			Active:        rule.Active.ValueBool(),
+			Action:        rule.Action.ValueString(),
+			Cache:         rule.Cache.ValueBool(),
+			Challenge:     rule.Challenge.ValueStringPointer(),
+			Comment:       rule.Comment.ValueString(),
+			Paths:         []string{},
+			DefaultPolicy: rule.DefaultPolicy.ValueString(),
+			IpExceptions:  []string{},
 		}
 
 		for _, path := range rule.Paths {
 			r.Paths = append(r.Paths, path.ValueString())
 		}
 
-		for _, ip := range rule.WhitelistedIps {
-			r.WhitelistedIps = append(r.WhitelistedIps, ip.ValueString())
+		for _, ip := range rule.IpExceptions {
+			r.IpExceptions = append(r.IpExceptions, ip.ValueString())
 		}
 
 		s.Rules = append(s.Rules, r)
@@ -1055,19 +1003,29 @@ func (r *siteResource) Update(ctx context.Context, req resource.UpdateRequest, r
 	for _, tag := range plan.Tags {
 		s.Tags = append(s.Tags, tag.ValueString())
 	}
+	return &s
+}
 
-	site, err := r.client.UpdateSite(s)
-	if err != nil {
-		resp.Diagnostics.AddError(
-			"Error updating site",
-			"Could not update site, unexpected error: "+err.Error(),
-		)
-		return
-	}
-
+func updatePlan(plan *SiteResourceModel, site *ogosecurity.Site, respDiagnostics *diag.Diagnostics) {
 	// Map response body to schema and populate Computed attribute values
 	plan.ClusterEntrypoint4 = types.StringValue(site.Cluster.Entrypoint4)
 	plan.ClusterEntrypoint6 = types.StringValue(site.Cluster.Entrypoint6)
+	if site.SecondaryCluster != nil {
+		if site.SecondaryCluster.Entrypoint4 != "" {
+			plan.SecondaryClusterEntrypoint4 = types.StringValue(site.SecondaryCluster.Entrypoint4)
+		} else {
+			plan.SecondaryClusterEntrypoint4 = types.StringNull()
+		}
+		if site.SecondaryCluster.Entrypoint6 != "" {
+			plan.SecondaryClusterEntrypoint6 = types.StringValue(site.SecondaryCluster.Entrypoint6)
+		} else {
+			plan.SecondaryClusterEntrypoint6 = types.StringNull()
+		}
+	} else {
+		plan.SecondaryClusterEntrypoint4 = types.StringNull()
+		plan.SecondaryClusterEntrypoint6 = types.StringNull()
+		plan.SecondaryClusterEntrypointCdn = types.StringNull()
+	}
 	if plan.ActiveCustomerCertificate != nil {
 		plan.ActiveCustomerCertificate.Cn = types.StringValue(site.ActiveCustomerCertificate.Cn)
 		plan.ActiveCustomerCertificate.ExpiredAt = types.StringValue(site.ActiveCustomerCertificate.ExpiredAt)
@@ -1076,16 +1034,17 @@ func (r *siteResource) Update(ctx context.Context, req resource.UpdateRequest, r
 	if plan.Cdn.String() != "" {
 		plan.ClusterEntrypointCdn = types.StringValue(site.Cluster.EntrypointCdn)
 		plan.CdnStatus = types.StringPointerValue(site.CdnStatus)
+		if site.SecondaryCluster != nil {
+			if site.SecondaryCluster.EntrypointCdn != "" {
+				plan.SecondaryClusterEntrypointCdn = types.StringValue(site.SecondaryCluster.EntrypointCdn)
+			} else {
+				plan.SecondaryClusterEntrypointCdn = types.StringNull()
+				respDiagnostics.AddWarning("Missing SecondaryCluster.EntrypointCdn", "Site is configured for CDN, but it's secondary cluster does not have a CDN entrypoint")
+			}
+		}
 	}
 	plan.Status = types.StringValue(site.Status)
 	plan.LastUpdated = types.StringValue(time.Now().Format(time.RFC850))
-
-	// Set state to fully populated data
-	diags = resp.State.Set(ctx, plan)
-	resp.Diagnostics.Append(diags...)
-	if resp.Diagnostics.HasError() {
-		return
-	}
 }
 
 // Delete deletes the resource and removes the Terraform state on success.
@@ -1112,4 +1071,15 @@ func (r *siteResource) Delete(ctx context.Context, req resource.DeleteRequest, r
 func (r *siteResource) ImportState(ctx context.Context, req resource.ImportStateRequest, resp *resource.ImportStateResponse) {
 	// Retrieve import domain name and save to name attribute
 	resource.ImportStatePassthroughID(ctx, path.Root("domain_name"), req, resp)
+}
+
+func toIpExceptions(ipExceptionModels []IpExceptionModel) []ogosecurity.IpException {
+	var ipExceptions = []ogosecurity.IpException{}
+	for _, ipExceptionModel := range ipExceptionModels {
+		ipExceptions = append(ipExceptions, ogosecurity.IpException{
+			Ip:      ipExceptionModel.Ip.ValueString(),
+			Comment: ipExceptionModel.Comment.ValueString(),
+		})
+	}
+	return ipExceptions
 }

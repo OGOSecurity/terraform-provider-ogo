@@ -8,10 +8,20 @@ variables:
 stages:
   - test
 
+.go-cache:
+  variables:
+    GOPATH: $CI_PROJECT_DIR/.go
+  before_script:
+    - mkdir -p .go
+  cache:
+    paths:
+      - .go/pkg/mod/
+
 test:
   tags:
     - docker
   image: golang:1.24
+  extends: .go-cache
   stage: test
   script:
     - apt update && apt install unzip

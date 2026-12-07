@@ -7,6 +7,7 @@ package ogosecurity
 type Site struct {
 	DomainName                string                     `json:"domainName"`
 	Cluster                   Cluster                    `json:"cluster,omitempty"`
+	SecondaryCluster          *Cluster                   `json:"secondaryCluster"`
 	Contract                  *Contract                  `json:"contract"`
 	OriginServer              string                     `json:"originServer"`
 	OriginScheme              string                     `json:"originScheme"`
@@ -29,6 +30,7 @@ type Site struct {
 	BlacklistedCountries      []string                   `json:"blacklistedCountries"`
 	BrainOverrides            map[string]float64         `json:"brainOverrides"`
 	IpExceptions              []IpException              `json:"ipExceptions,omitempty"`
+	BlacklistedIps            []IpException              `json:"blacklistedIps,omitempty"`
 	UrlExceptions             []UrlException             `json:"urlExceptions"`
 	RewriteRules              []RewriteRule              `json:"rewriteRules"`
 	Rules                     []Rule                     `json:"rules"`
@@ -53,12 +55,14 @@ type RewriteRule struct {
 }
 
 type Rule struct {
-	Active         bool     `json:"active"`
-	Action         string   `json:"action"`
-	Cache          bool     `json:"cache"`
-	Comment        string   `json:"comment"`
-	Paths          []string `json:"paths"`
-	WhitelistedIps []string `json:"whitelistedIps"`
+	Active        bool     `json:"active"`
+	Action        string   `json:"action"`
+	Cache         bool     `json:"cache"`
+	Challenge     *string  `json:"challenge"`
+	Comment       string   `json:"comment"`
+	Paths         []string `json:"paths"`
+	DefaultPolicy string   `json:"defaultPolicy"`
+	IpExceptions  []string `json:"ipExceptions"`
 }
 
 type IpException struct {
@@ -83,7 +87,7 @@ type TlsOptionsResponse struct {
 
 // Cluster objects.
 type Cluster struct {
-	Uid                 string   `json:"clusterId"`
+	Uid                 string   `json:"uid"`
 	Name                string   `json:"name"`
 	Entrypoint4         string   `json:"ip"`
 	Entrypoint6         string   `json:"ipv6"`
@@ -120,8 +124,10 @@ type OrganizationsResponse struct {
 
 // Contract objects.
 type Contract struct {
-	Number string `json:"number"`
-	Name   string `json:"name"`
+	Number                  string `json:"number"`
+	Name                    string `json:"name"`
+	CdnEnabled              bool   `json:"cdnEnabled"`
+	SecondaryClusterEnabled bool   `json:"secondaryClusterEnabled"`
 }
 
 type ContractHolder struct {

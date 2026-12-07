@@ -4,56 +4,44 @@
 package provider
 
 import (
-	"os"
 	"testing"
 
 	"github.com/hashicorp/terraform-plugin-testing/helper/resource"
 )
 
 func TestAccSiteResource(t *testing.T) {
-	providerConfig := testAccProviderConfig()
+	providerConfig := testAccProviderConfig(t)
 
-	clusterUid := os.Getenv("OGO_CLUSTER_UID")
-	if clusterUid == "" {
-		t.Errorf("OGO_CLUSTER_UID must be set")
-	}
-
-	tlsOptionsUid := os.Getenv("OGO_TLSOPTIONS_UID")
-	if tlsOptionsUid == "" {
-		t.Errorf("OGO_TLSOPTIONS_UID must be set")
-	}
-
-	clusterEntrypoint4 := os.Getenv("OGO_CLUSTER_HOST4")
-	if clusterEntrypoint4 == "" {
-		t.Errorf("OGO_CLUSTER_HOST4 must be set")
-	}
-
-	clusterEntrypoint6 := os.Getenv("OGO_CLUSTER_HOST6")
-	if clusterEntrypoint6 == "" {
-		t.Errorf("OGO_CLUSTER_HOST6 must be set")
-	}
+	cluster := getClusterConfig(t, "OGO_CLUSTER")
+	secondaryCluster := getClusterConfig(t, "OGO_SECONDARY_CLUSTER")
+	tlsOptionsUid := getenv(t, "OGO_TLSOPTIONS_UID")
 
 	resource.Test(t, resource.TestCase{
 		ProtoV6ProviderFactories: testAccProtoV6ProviderFactories,
 		Steps: []resource.TestStep{
-			// Create and Read testing
+			// 1. Create and Read testing
 			{
 				Config: providerConfig + `
-resource "ogo_shield_site" "foo" {
-  domain_name             = "foo.example.com"
-  cluster_uid             = "` + clusterUid + `"
-  origin_server           = "172.18.1.12"
-}
-`,
+			resource "ogo_shield_site" "foo" {
+			  domain_name             = "foo.example.com"
+			  cluster_uid             = "` + cluster.Uid + `"
+			  origin_server           = "172.18.1.12"
+			}
+			`,
 				Check: resource.ComposeAggregateTestCheckFunc(
 					// Verify first site
 					resource.TestCheckResourceAttr("ogo_shield_site.foo", "audit_mode", "false"),
 					resource.TestCheckResourceAttr("ogo_shield_site.foo", "blacklisted_countries.#", "0"),
+					resource.TestCheckResourceAttr("ogo_shield_site.foo", "blacklisted_ips.#", "0"),
 					resource.TestCheckResourceAttr("ogo_shield_site.foo", "cache_enabled", "false"),
-					resource.TestCheckResourceAttr("ogo_shield_site.foo", "cluster_entrypoint_4", clusterEntrypoint4),
-					resource.TestCheckResourceAttr("ogo_shield_site.foo", "cluster_entrypoint_6", clusterEntrypoint6),
-					resource.TestCheckResourceAttr("ogo_shield_site.foo", "cluster_entrypoint_cdn", "cl-gla36e56b1.maps.cdn.orange.com"),
-					resource.TestCheckResourceAttr("ogo_shield_site.foo", "cluster_uid", clusterUid),
+					resource.TestCheckResourceAttr("ogo_shield_site.foo", "cluster_entrypoint_4", cluster.Entrypoint4),
+					resource.TestCheckResourceAttr("ogo_shield_site.foo", "cluster_entrypoint_6", cluster.Entrypoint6),
+					resource.TestCheckResourceAttr("ogo_shield_site.foo", "cluster_entrypoint_cdn", cluster.EntrypointCdn),
+					resource.TestCheckResourceAttr("ogo_shield_site.foo", "cluster_uid", cluster.Uid),
+					resource.TestCheckNoResourceAttr("ogo_shield_site.foo", "secondary_cluster_uid"),
+					resource.TestCheckNoResourceAttr("ogo_shield_site.foo", "secondary_cluster_entrypoint_4"),
+					resource.TestCheckNoResourceAttr("ogo_shield_site.foo", "secondary_cluster_entrypoint_6"),
+					resource.TestCheckNoResourceAttr("ogo_shield_site.foo", "secondary_cluster_entrypoint_cdn"),
 					resource.TestCheckResourceAttr("ogo_shield_site.foo", "domain_name", "foo.example.com"),
 					resource.TestCheckResourceAttr("ogo_shield_site.foo", "force_https", "false"),
 					resource.TestCheckResourceAttr("ogo_shield_site.foo", "hsts", "hsts"),
@@ -75,11 +63,12 @@ resource "ogo_shield_site" "foo" {
 					resource.TestCheckResourceAttrSet("ogo_shield_site.foo", "last_updated"),
 				),
 			},
+			// 2. Create with full config
 			{
 				Config: providerConfig + `
 resource "ogo_shield_site" "bar" {
   domain_name             = "bar.example.com"
-  cluster_uid             = "` + clusterUid + `"
+  cluster_uid             = "` + cluster.Uid + `"
   origin_server           = "172.18.1.11"
   origin_scheme           = "http"
   origin_skip_cert_verify = true
@@ -170,14 +159,18 @@ resource "ogo_shield_site" "bar" {
   ]
   rules = [
     {
-      comment         = "Admin from office"
-      paths           = ["/admin", "/wp-admin"]
-      whitelisted_ips = ["fded:b552:6f7e:fc6f::/64", "10.10.9.0/24"]
+      comment        = "Admin from office"
+      paths          = ["/admin", "/wp-admin"]
+      default_policy = "allow"
+      ip_exceptions  = ["fded:b552:6f7e:fc6f::/64", "10.10.9.0/24"]
     },
     {
-      comment         = "Monitoring from office"
-      paths           = ["/monitor"]
-      whitelisted_ips = ["10.10.10.1/32"]
+      comment        = "Monitoring from office"
+      paths          = ["/monitor"]
+      default_policy = "deny"
+      ip_exceptions  = ["10.10.10.1/32"]
+      challenge      = "forced"
+      action         = "bypass"
     }
   ]
   url_exceptions = [
@@ -190,6 +183,12 @@ resource "ogo_shield_site" "bar" {
     {
       ip      = "131.220.78.219/32"
       comment = "Home IPv4"
+    }
+  ]
+  blacklisted_ips = [
+    {
+      ip      = "1.2.3.4/32"
+      comment = "Attacker IPv4"
     }
   ]
 }
@@ -208,15 +207,23 @@ resource "ogo_shield_site" "bar" {
 					resource.TestCheckResourceAttr("ogo_shield_site.bar", "cache_enabled", "true"),
 					resource.TestCheckResourceAttr("ogo_shield_site.bar", "cdn", "ORANGE"),
 					resource.TestCheckResourceAttr("ogo_shield_site.bar", "cdn_status", "ACTIVATION_IN_PROGRESS"),
-					resource.TestCheckResourceAttr("ogo_shield_site.bar", "cluster_entrypoint_4", clusterEntrypoint4),
-					resource.TestCheckResourceAttr("ogo_shield_site.bar", "cluster_entrypoint_6", clusterEntrypoint6),
-					resource.TestCheckResourceAttr("ogo_shield_site.bar", "cluster_entrypoint_cdn", "cl-gla36e56b1.maps.cdn.orange.com"),
-					resource.TestCheckResourceAttr("ogo_shield_site.bar", "cluster_uid", clusterUid),
+					resource.TestCheckResourceAttr("ogo_shield_site.bar", "cluster_uid", cluster.Uid),
+					resource.TestCheckResourceAttr("ogo_shield_site.bar", "cluster_entrypoint_4", cluster.Entrypoint4),
+					resource.TestCheckResourceAttr("ogo_shield_site.bar", "cluster_entrypoint_6", cluster.Entrypoint6),
+					resource.TestCheckResourceAttr("ogo_shield_site.bar", "cluster_entrypoint_cdn", cluster.EntrypointCdn),
+					resource.TestCheckNoResourceAttr("ogo_shield_site.bar", "secondary_cluster_uid"),
+					resource.TestCheckNoResourceAttr("ogo_shield_site.bar", "secondary_cluster_entrypoint_4"),
+					resource.TestCheckNoResourceAttr("ogo_shield_site.bar", "secondary_cluster_entrypoint_6"),
+					resource.TestCheckNoResourceAttr("ogo_shield_site.bar", "secondary_cluster_entrypoint_cdn"),
 					resource.TestCheckResourceAttr("ogo_shield_site.bar", "domain_name", "bar.example.com"),
 					resource.TestCheckResourceAttr("ogo_shield_site.bar", "force_https", "false"),
 					resource.TestCheckResourceAttr("ogo_shield_site.bar", "hsts", "hsts"),
+					resource.TestCheckResourceAttr("ogo_shield_site.bar", "ip_exceptions.#", "1"),
 					resource.TestCheckResourceAttr("ogo_shield_site.bar", "ip_exceptions.0.ip", "131.220.78.219/32"),
 					resource.TestCheckResourceAttr("ogo_shield_site.bar", "ip_exceptions.0.comment", "Home IPv4"),
+					resource.TestCheckResourceAttr("ogo_shield_site.bar", "blacklisted_ips.#", "1"),
+					resource.TestCheckResourceAttr("ogo_shield_site.bar", "blacklisted_ips.0.ip", "1.2.3.4/32"),
+					resource.TestCheckResourceAttr("ogo_shield_site.bar", "blacklisted_ips.0.comment", "Attacker IPv4"),
 					resource.TestCheckResourceAttr("ogo_shield_site.bar", "log_export_enabled", "false"),
 					resource.TestCheckResourceAttr("ogo_shield_site.bar", "origin_mtls_enabled", "false"),
 					resource.TestCheckResourceAttr("ogo_shield_site.bar", "origin_scheme", "http"),
@@ -225,6 +232,7 @@ resource "ogo_shield_site" "bar" {
 					resource.TestCheckResourceAttr("ogo_shield_site.bar", "pass_tls_client_cert", "info"),
 					resource.TestCheckResourceAttr("ogo_shield_site.bar", "passthrough_mode", "true"),
 					resource.TestCheckResourceAttr("ogo_shield_site.bar", "remove_xforwarded", "true"),
+					resource.TestCheckResourceAttr("ogo_shield_site.bar", "rewrite_rules.#", "2"),
 					resource.TestCheckResourceAttr("ogo_shield_site.bar", "rewrite_rules.0.active", "true"),
 					resource.TestCheckResourceAttr("ogo_shield_site.bar", "rewrite_rules.0.comment", "Rewrite old to new"),
 					resource.TestCheckResourceAttr("ogo_shield_site.bar", "rewrite_rules.0.rewrite_source", "^/old"),
@@ -233,24 +241,37 @@ resource "ogo_shield_site" "bar" {
 					resource.TestCheckResourceAttr("ogo_shield_site.bar", "rewrite_rules.1.comment", "Rewrite from to"),
 					resource.TestCheckResourceAttr("ogo_shield_site.bar", "rewrite_rules.1.rewrite_source", "^/from"),
 					resource.TestCheckResourceAttr("ogo_shield_site.bar", "rewrite_rules.1.rewrite_destination", "/to"),
+					resource.TestCheckResourceAttr("ogo_shield_site.bar", "rules.#", "2"),
 					resource.TestCheckResourceAttr("ogo_shield_site.bar", "rules.0.comment", "Admin from office"),
-					resource.TestCheckResourceAttr("ogo_shield_site.bar", "rules.0.paths.0", "/admin"),
-					resource.TestCheckResourceAttr("ogo_shield_site.bar", "rules.0.paths.1", "/wp-admin"),
-					resource.TestCheckResourceAttr("ogo_shield_site.bar", "rules.0.whitelisted_ips.#", "2"),
+					resource.TestCheckResourceAttr("ogo_shield_site.bar", "rules.0.paths.#", "2"),
+					resource.TestCheckTypeSetElemAttr("ogo_shield_site.bar", "rules.0.paths.*", "/admin"),
+					resource.TestCheckTypeSetElemAttr("ogo_shield_site.bar", "rules.0.paths.*", "/wp-admin"),
+					resource.TestCheckResourceAttr("ogo_shield_site.bar", "rules.0.default_policy", "allow"),
+					resource.TestCheckResourceAttr("ogo_shield_site.bar", "rules.0.ip_exceptions.#", "2"),
+					resource.TestCheckTypeSetElemAttr("ogo_shield_site.bar", "rules.0.ip_exceptions.*", "fded:b552:6f7e:fc6f::/64"),
+					resource.TestCheckTypeSetElemAttr("ogo_shield_site.bar", "rules.0.ip_exceptions.*", "10.10.9.0/24"),
+					resource.TestCheckResourceAttr("ogo_shield_site.bar", "rules.0.action", "brain"),
+					resource.TestCheckResourceAttr("ogo_shield_site.bar", "rules.0.challenge", "disabled"),
 					resource.TestCheckResourceAttr("ogo_shield_site.bar", "rules.1.comment", "Monitoring from office"),
-					resource.TestCheckResourceAttr("ogo_shield_site.bar", "rules.1.paths.0", "/monitor"),
-					resource.TestCheckResourceAttr("ogo_shield_site.bar", "rules.1.whitelisted_ips.0", "10.10.10.1/32"),
+					resource.TestCheckResourceAttr("ogo_shield_site.bar", "rules.1.paths.#", "1"),
+					resource.TestCheckTypeSetElemAttr("ogo_shield_site.bar", "rules.1.paths.*", "/monitor"),
+					resource.TestCheckResourceAttr("ogo_shield_site.bar", "rules.1.default_policy", "deny"),
+					resource.TestCheckResourceAttr("ogo_shield_site.bar", "rules.1.ip_exceptions.#", "1"),
+					resource.TestCheckTypeSetElemAttr("ogo_shield_site.bar", "rules.1.ip_exceptions.*", "10.10.10.1/32"),
+					resource.TestCheckResourceAttr("ogo_shield_site.bar", "rules.1.action", "bypass"),
+					resource.TestCheckResourceAttr("ogo_shield_site.bar", "rules.1.challenge", "forced"),
 					resource.TestCheckResourceAttr("ogo_shield_site.bar", "status", "CREATED"),
 					resource.TestCheckResourceAttr("ogo_shield_site.bar", "tags.#", "2"),
 					resource.TestCheckTypeSetElemAttr("ogo_shield_site.bar", "tags.*", "app"),
 					resource.TestCheckTypeSetElemAttr("ogo_shield_site.bar", "tags.*", "dev"),
+					resource.TestCheckResourceAttr("ogo_shield_site.bar", "url_exceptions.#", "1"),
 					resource.TestCheckResourceAttr("ogo_shield_site.bar", "url_exceptions.0.path", "/monitoring"),
 					resource.TestCheckResourceAttr("ogo_shield_site.bar", "url_exceptions.0.comment", "Supervision"),
 					// Verify dynamic values have any value set in the state.
 					resource.TestCheckResourceAttrSet("ogo_shield_site.bar", "last_updated"),
 				),
 			},
-			// ImportState testing
+			// 3. ImportState testing
 			{
 				ResourceName:                         "ogo_shield_site.bar",
 				ImportStateId:                        "bar.example.com",
@@ -259,12 +280,12 @@ resource "ogo_shield_site" "bar" {
 				ImportStateVerify:                    true,
 				ImportStateVerifyIgnore:              []string{"last_updated", "active_customer_certificate"},
 			},
-			// Update and Read testing
+			// 4. Update and Read testing
 			{
 				Config: providerConfig + `
 resource "ogo_shield_site" "bar" {
   domain_name             = "bar.example.com"
-  cluster_uid             = "` + clusterUid + `"
+  cluster_uid             = "` + cluster.Uid + `"
   origin_server           = "172.18.1.12"
   origin_scheme           = "https"
   origin_skip_cert_verify = true
@@ -300,12 +321,15 @@ resource "ogo_shield_site" "bar" {
     {
       comment         = "Admin from office"
       paths           = ["/admin", "/wp-admin"]
-      whitelisted_ips = ["fded:b552:6f7e:fc6f::/64", "10.10.9.0/24"]
+      default_policy = "deny"
+      ip_exceptions = ["fded:b552:6f7e:fc6f::/64", "10.10.9.0/24"]
+      challenge      = "managed"
     },
     {
       comment         = "Monitoring from internal"
       paths           = ["/health"]
-      whitelisted_ips = ["10.10.10.10/32"]
+      default_policy = "allow"
+      ip_exceptions = ["10.10.10.10/32"]
     }
   ]
   url_exceptions = [
@@ -320,6 +344,12 @@ resource "ogo_shield_site" "bar" {
       comment = "Home IPv6"
     }
   ]
+  blacklisted_ips = [
+    {
+      ip      = "6.6.6.6/32"
+      comment = "Other attacker"
+    }
+  ]
 }
 `,
 				Check: resource.ComposeAggregateTestCheckFunc(
@@ -332,14 +362,21 @@ resource "ogo_shield_site" "bar" {
 					resource.TestCheckResourceAttr("ogo_shield_site.bar", "brain_overrides.%", "1"),
 					resource.TestCheckResourceAttr("ogo_shield_site.bar", "brain_overrides./ACTOR/DRIVE_493EE2EC_4776_4A98_8D56_75C2DDD28215_BELIEF", "0.5"),
 					resource.TestCheckResourceAttr("ogo_shield_site.bar", "cache_enabled", "false"),
-					resource.TestCheckResourceAttr("ogo_shield_site.bar", "cluster_entrypoint_4", clusterEntrypoint4),
-					resource.TestCheckResourceAttr("ogo_shield_site.bar", "cluster_entrypoint_6", clusterEntrypoint6),
-					resource.TestCheckResourceAttr("ogo_shield_site.bar", "cluster_uid", clusterUid),
+					resource.TestCheckResourceAttr("ogo_shield_site.bar", "cluster_entrypoint_4", cluster.Entrypoint4),
+					resource.TestCheckResourceAttr("ogo_shield_site.bar", "cluster_entrypoint_6", cluster.Entrypoint6),
+					resource.TestCheckResourceAttr("ogo_shield_site.bar", "cluster_uid", cluster.Uid),
+					resource.TestCheckNoResourceAttr("ogo_shield_site.bar", "secondary_cluster_uid"),
+					resource.TestCheckNoResourceAttr("ogo_shield_site.bar", "secondary_cluster_entrypoint_4"),
+					resource.TestCheckNoResourceAttr("ogo_shield_site.bar", "secondary_cluster_entrypoint_6"),
+					resource.TestCheckNoResourceAttr("ogo_shield_site.bar", "secondary_cluster_entrypoint_cdn"),
 					resource.TestCheckResourceAttr("ogo_shield_site.bar", "domain_name", "bar.example.com"),
 					resource.TestCheckResourceAttr("ogo_shield_site.bar", "force_https", "true"),
 					resource.TestCheckResourceAttr("ogo_shield_site.bar", "hsts", "hstss"),
 					resource.TestCheckResourceAttr("ogo_shield_site.bar", "ip_exceptions.0.ip", "fda1:a9bb:d292:ada6::/64"),
 					resource.TestCheckResourceAttr("ogo_shield_site.bar", "ip_exceptions.0.comment", "Home IPv6"),
+					resource.TestCheckResourceAttr("ogo_shield_site.bar", "blacklisted_ips.#", "1"),
+					resource.TestCheckResourceAttr("ogo_shield_site.bar", "blacklisted_ips.0.ip", "6.6.6.6/32"),
+					resource.TestCheckResourceAttr("ogo_shield_site.bar", "blacklisted_ips.0.comment", "Other attacker"),
 					resource.TestCheckResourceAttr("ogo_shield_site.bar", "log_export_enabled", "false"),
 					resource.TestCheckResourceAttr("ogo_shield_site.bar", "origin_mtls_enabled", "false"),
 					resource.TestCheckResourceAttr("ogo_shield_site.bar", "origin_scheme", "https"),
@@ -348,6 +385,7 @@ resource "ogo_shield_site" "bar" {
 					resource.TestCheckResourceAttr("ogo_shield_site.bar", "pass_tls_client_cert", "all"),
 					resource.TestCheckResourceAttr("ogo_shield_site.bar", "passthrough_mode", "false"),
 					resource.TestCheckResourceAttr("ogo_shield_site.bar", "remove_xforwarded", "false"),
+					resource.TestCheckResourceAttr("ogo_shield_site.bar", "rewrite_rules.#", "2"),
 					resource.TestCheckResourceAttr("ogo_shield_site.bar", "rewrite_rules.0.active", "false"),
 					resource.TestCheckResourceAttr("ogo_shield_site.bar", "rewrite_rules.0.comment", "Rewrite old to new"),
 					resource.TestCheckResourceAttr("ogo_shield_site.bar", "rewrite_rules.0.rewrite_source", "^/old"),
@@ -356,20 +394,75 @@ resource "ogo_shield_site" "bar" {
 					resource.TestCheckResourceAttr("ogo_shield_site.bar", "rewrite_rules.1.comment", "Rewrite informations"),
 					resource.TestCheckResourceAttr("ogo_shield_site.bar", "rewrite_rules.1.rewrite_source", "^/informations"),
 					resource.TestCheckResourceAttr("ogo_shield_site.bar", "rewrite_rules.1.rewrite_destination", "/contacts"),
+					resource.TestCheckResourceAttr("ogo_shield_site.bar", "rules.#", "2"),
 					resource.TestCheckResourceAttr("ogo_shield_site.bar", "rules.0.comment", "Admin from office"),
-					resource.TestCheckResourceAttr("ogo_shield_site.bar", "rules.0.paths.0", "/admin"),
-					resource.TestCheckResourceAttr("ogo_shield_site.bar", "rules.0.paths.1", "/wp-admin"),
-					resource.TestCheckResourceAttr("ogo_shield_site.bar", "rules.0.whitelisted_ips.#", "2"),
+					resource.TestCheckResourceAttr("ogo_shield_site.bar", "rules.0.paths.#", "2"),
+					resource.TestCheckTypeSetElemAttr("ogo_shield_site.bar", "rules.0.paths.*", "/admin"),
+					resource.TestCheckTypeSetElemAttr("ogo_shield_site.bar", "rules.0.paths.*", "/wp-admin"),
+					resource.TestCheckResourceAttr("ogo_shield_site.bar", "rules.0.default_policy", "deny"),
+					resource.TestCheckResourceAttr("ogo_shield_site.bar", "rules.0.ip_exceptions.#", "2"),
+					resource.TestCheckTypeSetElemAttr("ogo_shield_site.bar", "rules.0.ip_exceptions.*", "fded:b552:6f7e:fc6f::/64"),
+					resource.TestCheckTypeSetElemAttr("ogo_shield_site.bar", "rules.0.ip_exceptions.*", "10.10.9.0/24"),
+					resource.TestCheckResourceAttr("ogo_shield_site.bar", "rules.0.challenge", "managed"),
 					resource.TestCheckResourceAttr("ogo_shield_site.bar", "rules.1.comment", "Monitoring from internal"),
-					resource.TestCheckResourceAttr("ogo_shield_site.bar", "rules.1.paths.0", "/health"),
-					resource.TestCheckResourceAttr("ogo_shield_site.bar", "rules.1.whitelisted_ips.0", "10.10.10.10/32"),
+					resource.TestCheckResourceAttr("ogo_shield_site.bar", "rules.1.paths.#", "1"),
+					resource.TestCheckTypeSetElemAttr("ogo_shield_site.bar", "rules.1.paths.*", "/health"),
+					resource.TestCheckResourceAttr("ogo_shield_site.bar", "rules.1.default_policy", "allow"),
+					resource.TestCheckResourceAttr("ogo_shield_site.bar", "rules.1.ip_exceptions.#", "1"),
+					resource.TestCheckTypeSetElemAttr("ogo_shield_site.bar", "rules.1.ip_exceptions.*", "10.10.10.10/32"),
+					resource.TestCheckResourceAttr("ogo_shield_site.bar", "rules.1.challenge", "disabled"),
 					resource.TestCheckResourceAttr("ogo_shield_site.bar", "tags.#", "3"),
 					resource.TestCheckTypeSetElemAttr("ogo_shield_site.bar", "tags.*", "app"),
 					resource.TestCheckTypeSetElemAttr("ogo_shield_site.bar", "tags.*", "prod"),
 					resource.TestCheckTypeSetElemAttr("ogo_shield_site.bar", "tags.*", "platinium"),
 					resource.TestCheckResourceAttr("ogo_shield_site.bar", "tlsoptions_uid", tlsOptionsUid),
+					resource.TestCheckResourceAttr("ogo_shield_site.bar", "url_exceptions.#", "1"),
 					resource.TestCheckResourceAttr("ogo_shield_site.bar", "url_exceptions.0.path", "/health"),
 					resource.TestCheckResourceAttr("ogo_shield_site.bar", "url_exceptions.0.comment", "Health check endpoint"),
+				),
+			},
+			// 5. Create with secondary cluster
+			{
+				Config: providerConfig + `
+			resource "ogo_shield_site" "with-secondary-cluster" {
+			  domain_name             = "with-secondary-cluster.example.com"
+			  cluster_uid             = "` + cluster.Uid + `"
+			  secondary_cluster_uid   = "` + secondaryCluster.Uid + `"
+			  origin_server           = "172.18.1.12"
+			}
+			`,
+				Check: resource.ComposeAggregateTestCheckFunc(
+					// Verify first site
+					resource.TestCheckResourceAttr("ogo_shield_site.with-secondary-cluster", "audit_mode", "false"),
+					resource.TestCheckResourceAttr("ogo_shield_site.with-secondary-cluster", "blacklisted_countries.#", "0"),
+					resource.TestCheckResourceAttr("ogo_shield_site.with-secondary-cluster", "blacklisted_ips.#", "0"),
+					resource.TestCheckResourceAttr("ogo_shield_site.with-secondary-cluster", "cache_enabled", "false"),
+					resource.TestCheckResourceAttr("ogo_shield_site.with-secondary-cluster", "cluster_entrypoint_4", cluster.Entrypoint4),
+					resource.TestCheckResourceAttr("ogo_shield_site.with-secondary-cluster", "cluster_entrypoint_6", cluster.Entrypoint6),
+					resource.TestCheckResourceAttr("ogo_shield_site.with-secondary-cluster", "cluster_entrypoint_cdn", cluster.EntrypointCdn),
+					resource.TestCheckResourceAttr("ogo_shield_site.with-secondary-cluster", "cluster_uid", cluster.Uid),
+					resource.TestCheckResourceAttr("ogo_shield_site.with-secondary-cluster", "secondary_cluster_uid", secondaryCluster.Uid),
+					resource.TestCheckResourceAttr("ogo_shield_site.with-secondary-cluster", "secondary_cluster_entrypoint_4", secondaryCluster.Entrypoint4),
+					resource.TestCheckResourceAttr("ogo_shield_site.with-secondary-cluster", "secondary_cluster_entrypoint_cdn", secondaryCluster.EntrypointCdn),
+					resource.TestCheckResourceAttr("ogo_shield_site.with-secondary-cluster", "domain_name", "with-secondary-cluster.example.com"),
+					resource.TestCheckResourceAttr("ogo_shield_site.with-secondary-cluster", "force_https", "false"),
+					resource.TestCheckResourceAttr("ogo_shield_site.with-secondary-cluster", "hsts", "hsts"),
+					resource.TestCheckResourceAttr("ogo_shield_site.with-secondary-cluster", "ip_exceptions.#", "0"),
+					resource.TestCheckResourceAttr("ogo_shield_site.with-secondary-cluster", "log_export_enabled", "false"),
+					resource.TestCheckResourceAttr("ogo_shield_site.with-secondary-cluster", "origin_mtls_enabled", "false"),
+					resource.TestCheckResourceAttr("ogo_shield_site.with-secondary-cluster", "origin_scheme", "https"),
+					resource.TestCheckResourceAttr("ogo_shield_site.with-secondary-cluster", "origin_server", "172.18.1.12"),
+					resource.TestCheckResourceAttr("ogo_shield_site.with-secondary-cluster", "origin_skip_cert_verify", "false"),
+					resource.TestCheckResourceAttr("ogo_shield_site.with-secondary-cluster", "pass_tls_client_cert", "info"),
+					resource.TestCheckResourceAttr("ogo_shield_site.with-secondary-cluster", "passthrough_mode", "false"),
+					resource.TestCheckResourceAttr("ogo_shield_site.with-secondary-cluster", "remove_xforwarded", "false"),
+					resource.TestCheckResourceAttr("ogo_shield_site.with-secondary-cluster", "rewrite_rules.#", "0"),
+					resource.TestCheckResourceAttr("ogo_shield_site.with-secondary-cluster", "rules.#", "0"),
+					resource.TestCheckResourceAttr("ogo_shield_site.with-secondary-cluster", "status", "CREATED"),
+					resource.TestCheckResourceAttr("ogo_shield_site.with-secondary-cluster", "tags.#", "0"),
+					resource.TestCheckResourceAttr("ogo_shield_site.with-secondary-cluster", "url_exceptions.#", "0"),
+					// Verify dynamic values have any value set in the state.
+					resource.TestCheckResourceAttrSet("ogo_shield_site.with-secondary-cluster", "last_updated"),
 				),
 			},
 			// Delete testing automatically occurs in TestCase

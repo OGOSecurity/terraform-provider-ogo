@@ -15,6 +15,7 @@ func TestAccSiteResource(t *testing.T) {
 	cluster := getClusterConfig(t, "OGO_CLUSTER")
 	secondaryCluster := getClusterConfig(t, "OGO_SECONDARY_CLUSTER")
 	tlsOptionsUid := getenv(t, "OGO_TLSOPTIONS_UID")
+	customPagesProfileUid := getenv(t, "OGO_CUSTOMPAGESPROFILES_UID")
 
 	resource.Test(t, resource.TestCase{
 		ProtoV6ProviderFactories: testAccProtoV6ProviderFactories,
@@ -61,6 +62,7 @@ func TestAccSiteResource(t *testing.T) {
 					resource.TestCheckResourceAttr("ogo_shield_site.foo", "url_exceptions.#", "0"),
 					// Verify dynamic values have any value set in the state.
 					resource.TestCheckResourceAttrSet("ogo_shield_site.foo", "last_updated"),
+					resource.TestCheckNoResourceAttr("ogo_shield_site.foo", "custom_pages_profile_uid"),
 				),
 			},
 			// 2. Create with full config
@@ -165,12 +167,13 @@ resource "ogo_shield_site" "bar" {
       ip_exceptions  = ["fded:b552:6f7e:fc6f::/64", "10.10.9.0/24"]
     },
     {
-      comment        = "Monitoring from office"
-      paths          = ["/monitor"]
-      default_policy = "deny"
-      ip_exceptions  = ["10.10.10.1/32"]
-      challenge      = "forced"
-      action         = "bypass"
+      comment                  = "Monitoring from office"
+      paths                    = ["/monitor"]
+      default_policy           = "deny"
+      ip_exceptions            = ["10.10.10.1/32"]
+      challenge                = "forced"
+      action                   = "bypass"
+      custom_pages_profile_uid = "` + customPagesProfileUid + `"
     }
   ]
   url_exceptions = [
@@ -252,12 +255,14 @@ resource "ogo_shield_site" "bar" {
 					resource.TestCheckTypeSetElemAttr("ogo_shield_site.bar", "rules.0.ip_exceptions.*", "10.10.9.0/24"),
 					resource.TestCheckResourceAttr("ogo_shield_site.bar", "rules.0.action", "brain"),
 					resource.TestCheckResourceAttr("ogo_shield_site.bar", "rules.0.challenge", "disabled"),
+					resource.TestCheckNoResourceAttr("ogo_shield_site.bar", "rules.0.custom_pages_profile_uid"),
 					resource.TestCheckResourceAttr("ogo_shield_site.bar", "rules.1.comment", "Monitoring from office"),
 					resource.TestCheckResourceAttr("ogo_shield_site.bar", "rules.1.paths.#", "1"),
 					resource.TestCheckTypeSetElemAttr("ogo_shield_site.bar", "rules.1.paths.*", "/monitor"),
 					resource.TestCheckResourceAttr("ogo_shield_site.bar", "rules.1.default_policy", "deny"),
 					resource.TestCheckResourceAttr("ogo_shield_site.bar", "rules.1.ip_exceptions.#", "1"),
 					resource.TestCheckTypeSetElemAttr("ogo_shield_site.bar", "rules.1.ip_exceptions.*", "10.10.10.1/32"),
+					resource.TestCheckResourceAttr("ogo_shield_site.bar", "rules.1.custom_pages_profile_uid", customPagesProfileUid),
 					resource.TestCheckResourceAttr("ogo_shield_site.bar", "rules.1.action", "bypass"),
 					resource.TestCheckResourceAttr("ogo_shield_site.bar", "rules.1.challenge", "forced"),
 					resource.TestCheckResourceAttr("ogo_shield_site.bar", "status", "CREATED"),
@@ -297,6 +302,7 @@ resource "ogo_shield_site" "bar" {
   passthrough_mode        = false
   hsts                    = "hstss"
   tlsoptions_uid          = "` + tlsOptionsUid + `"
+  custom_pages_profile_uid = "` + customPagesProfileUid + `"
   pass_tls_client_cert    = "all"
   tags                    = ["app", "prod", "platinium"]
   blacklisted_countries   = ["DE", "CN", "IT"]
@@ -324,6 +330,7 @@ resource "ogo_shield_site" "bar" {
       default_policy = "deny"
       ip_exceptions = ["fded:b552:6f7e:fc6f::/64", "10.10.9.0/24"]
       challenge      = "managed"
+      custom_pages_profile_uid = "` + customPagesProfileUid + `"
     },
     {
       comment         = "Monitoring from internal"
@@ -404,6 +411,7 @@ resource "ogo_shield_site" "bar" {
 					resource.TestCheckTypeSetElemAttr("ogo_shield_site.bar", "rules.0.ip_exceptions.*", "fded:b552:6f7e:fc6f::/64"),
 					resource.TestCheckTypeSetElemAttr("ogo_shield_site.bar", "rules.0.ip_exceptions.*", "10.10.9.0/24"),
 					resource.TestCheckResourceAttr("ogo_shield_site.bar", "rules.0.challenge", "managed"),
+					resource.TestCheckResourceAttr("ogo_shield_site.bar", "rules.0.custom_pages_profile_uid", customPagesProfileUid),
 					resource.TestCheckResourceAttr("ogo_shield_site.bar", "rules.1.comment", "Monitoring from internal"),
 					resource.TestCheckResourceAttr("ogo_shield_site.bar", "rules.1.paths.#", "1"),
 					resource.TestCheckTypeSetElemAttr("ogo_shield_site.bar", "rules.1.paths.*", "/health"),
@@ -411,11 +419,13 @@ resource "ogo_shield_site" "bar" {
 					resource.TestCheckResourceAttr("ogo_shield_site.bar", "rules.1.ip_exceptions.#", "1"),
 					resource.TestCheckTypeSetElemAttr("ogo_shield_site.bar", "rules.1.ip_exceptions.*", "10.10.10.10/32"),
 					resource.TestCheckResourceAttr("ogo_shield_site.bar", "rules.1.challenge", "disabled"),
+					resource.TestCheckNoResourceAttr("ogo_shield_site.bar", "rules.1.custom_pages_profile_uid"),
 					resource.TestCheckResourceAttr("ogo_shield_site.bar", "tags.#", "3"),
 					resource.TestCheckTypeSetElemAttr("ogo_shield_site.bar", "tags.*", "app"),
 					resource.TestCheckTypeSetElemAttr("ogo_shield_site.bar", "tags.*", "prod"),
 					resource.TestCheckTypeSetElemAttr("ogo_shield_site.bar", "tags.*", "platinium"),
 					resource.TestCheckResourceAttr("ogo_shield_site.bar", "tlsoptions_uid", tlsOptionsUid),
+					resource.TestCheckResourceAttr("ogo_shield_site.bar", "custom_pages_profile_uid", customPagesProfileUid),
 					resource.TestCheckResourceAttr("ogo_shield_site.bar", "url_exceptions.#", "1"),
 					resource.TestCheckResourceAttr("ogo_shield_site.bar", "url_exceptions.0.path", "/health"),
 					resource.TestCheckResourceAttr("ogo_shield_site.bar", "url_exceptions.0.comment", "Health check endpoint"),

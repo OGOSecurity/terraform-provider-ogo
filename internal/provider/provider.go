@@ -190,6 +190,8 @@ func (p *ogoProvider) DataSources(ctx context.Context) []func() datasource.DataS
 		NewContractsDataSource,
 		NewOrganizationsDataSource,
 		NewTlsOptionsDataSource,
+		NewSitesDataSource,
+		NewCustomPagesProfileDataSource,
 	}
 }
 

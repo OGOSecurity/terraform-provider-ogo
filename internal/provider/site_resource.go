@@ -28,7 +28,6 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/stringdefault"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/stringplanmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/schema/validator"
-	"github.com/hashicorp/terraform-plugin-framework/tfsdk"
 	"github.com/hashicorp/terraform-plugin-framework/types"
 )
 
@@ -68,6 +67,7 @@ type SiteResourceModel struct {
 	Hsts                          types.String                    `tfsdk:"hsts"`
 	PassTlsClientCert             types.String                    `tfsdk:"pass_tls_client_cert"`
 	TlsOptionsUid                 types.String                    `tfsdk:"tlsoptions_uid"`
+	CustomPagesProfileUid         types.String                    `tfsdk:"custom_pages_profile_uid"`
 	BrainOverrides                types.Map                       `tfsdk:"brain_overrides"`
 	ActiveCustomerCertificate     *ActiveCustomerCertificateModel `tfsdk:"active_customer_certificate"`
 	BlacklistedCountries          []types.String                  `tfsdk:"blacklisted_countries"`
@@ -97,14 +97,15 @@ type RewriteRuleModel struct {
 }
 
 type RuleModel struct {
-	Active        types.Bool     `tfsdk:"active"`
-	Action        types.String   `tfsdk:"action"`
-	Cache         types.Bool     `tfsdk:"cache"`
-	Challenge     types.String   `tfsdk:"challenge"`
-	Comment       types.String   `tfsdk:"comment"`
-	Paths         []types.String `tfsdk:"paths"`
-	DefaultPolicy types.String   `tfsdk:"default_policy"`
-	IpExceptions  []types.String `tfsdk:"ip_exceptions"`
+	Active                types.Bool     `tfsdk:"active"`
+	Action                types.String   `tfsdk:"action"`
+	Cache                 types.Bool     `tfsdk:"cache"`
+	Challenge             types.String   `tfsdk:"challenge"`
+	Comment               types.String   `tfsdk:"comment"`
+	Paths                 []types.String `tfsdk:"paths"`
+	DefaultPolicy         types.String   `tfsdk:"default_policy"`
+	IpExceptions          []types.String `tfsdk:"ip_exceptions"`
+	CustomPagesProfileUid types.String   `tfsdk:"custom_pages_profile_uid"`
 }
 
 type UrlExceptionModel struct {
@@ -307,6 +308,10 @@ func (r *siteResource) Schema(_ context.Context, _ resource.SchemaRequest, resp 
 			"tlsoptions_uid": schema.StringAttribute{
 				Optional:    true,
 				Description: "UID of TLS options to be applied to this site. List of available TLS options and associated UID can be retrieved from `ogo_shield_tlsoptions` data source.",
+			},
+			"custom_pages_profile_uid": schema.StringAttribute{
+				Optional:    true,
+				Description: "UID of custom pages profile to be applied to this site. List of available custom pages profiles and associated UID can be retrieved from `ogo_shield_custompagesprofiles` data source.",
 			},
 			"pass_tls_client_cert": schema.StringAttribute{
 				Optional: true,
@@ -534,20 +539,25 @@ func (r *siteResource) Schema(_ context.Context, _ resource.SchemaRequest, resp 
 							Description: "IP addresses exceptions list.",
 							ElementType: types.StringType,
 						},
+						"custom_pages_profile_uid": schema.StringAttribute{
+							Optional:    true,
+							Description: "UID of custom pages profile to be applied when the rule matches. List of available custom pages profiles and associated UID can be retrieved from `ogo_shield_custompagesprofiles` data source.",
+						},
 					},
 				},
 				Default: listdefault.StaticValue(
 					types.ListValueMust(
 						types.ObjectType{
 							AttrTypes: map[string]attr.Type{
-								"active":         types.BoolType,
-								"action":         types.StringType,
-								"cache":          types.BoolType,
-								"challenge":      types.StringType,
-								"comment":        types.StringType,
-								"paths":          types.SetType{ElemType: types.StringType},
-								"default_policy": types.StringType,
-								"ip_exceptions":  types.SetType{ElemType: types.StringType},
+								"active":                   types.BoolType,
+								"action":                   types.StringType,
+								"cache":                    types.BoolType,
+								"challenge":                types.StringType,
+								"comment":                  types.StringType,
+								"paths":                    types.SetType{ElemType: types.StringType},
+								"default_policy":           types.StringType,
+								"ip_exceptions":            types.SetType{ElemType: types.StringType},
+								"custom_pages_profile_uid": types.StringType,
 							},
 						},
 						[]attr.Value{},
@@ -631,7 +641,10 @@ func (r *siteResource) Configure(_ context.Context, req resource.ConfigureReques
 
 // Create creates the resource and sets the initial Terraform state.
 func (r *siteResource) Create(ctx context.Context, req resource.CreateRequest, resp *resource.CreateResponse) {
-	syncSite(ctx, &req.Plan, &resp.Diagnostics, &resp.State, "create", r.client.CreateSite)
+	syncResource(
+		ctx, &req.Plan, &resp.Diagnostics, &resp.State,
+		"Site", "create",
+		r.client.CreateSite, toOgoSite, updateSitePlan)
 }
 
 // Read refreshes the Terraform state with the latest data.
@@ -723,6 +736,11 @@ func (r *siteResource) Read(ctx context.Context, req resource.ReadRequest, resp 
 		state.TlsOptionsUid = types.StringValue(site.TlsOptions.Uid)
 	}
 
+	// Custom pages profile
+	if site.CustomPagesProfile != nil {
+		state.CustomPagesProfileUid = types.StringValue(site.CustomPagesProfile.Uid)
+	}
+
 	// Blacklist Countries
 	state.BlacklistedCountries = []types.String{}
 	for _, country := range site.BlacklistedCountries {
@@ -779,6 +797,10 @@ func (r *siteResource) Read(ctx context.Context, req resource.ReadRequest, resp 
 			IpExceptions:  []types.String{},
 		}
 
+		if rule.CustomPagesProfile != nil {
+			r.CustomPagesProfileUid = types.StringValue(rule.CustomPagesProfile.Uid)
+		}
+
 		for _, path := range rule.Paths {
 			r.Paths = append(r.Paths, types.StringValue(path))
 		}
@@ -815,46 +837,15 @@ func (r *siteResource) Read(ctx context.Context, req resource.ReadRequest, resp 
 
 // Update updates the resource and sets the updated Terraform state on success.
 func (r *siteResource) Update(ctx context.Context, req resource.UpdateRequest, resp *resource.UpdateResponse) {
-	syncSite(ctx, &req.Plan, &resp.Diagnostics, &resp.State, "update", r.client.UpdateSite)
-}
-
-type syncFunc = func(site ogosecurity.Site) (*ogosecurity.Site, error)
-
-func syncSite(ctx context.Context, reqPlan *tfsdk.Plan, respDiagnostics *diag.Diagnostics, respState *tfsdk.State, opName string, syncFn syncFunc) {
-	// Retrieve values from plan
-	var plan SiteResourceModel
-	diags := reqPlan.Get(ctx, &plan)
-	respDiagnostics.Append(diags...)
-	if diags.HasError() {
-		return
-	}
-
-	ogoSite := toOgoSite(&plan, respDiagnostics)
-	if ogoSite == nil {
-		return
-	}
-
-	site, err := syncFn(*ogoSite)
-	if err != nil {
-		respDiagnostics.AddError(
-			"Error "+opName+" site",
-			"Could not "+opName+" site, unexpected error: "+err.Error(),
-		)
-		return
-	}
-
-	updatePlan(&plan, site, respDiagnostics)
-
-	// Set state to fully populated data
-	diags = respState.Set(ctx, plan)
-	respDiagnostics.Append(diags...)
-	if respDiagnostics.HasError() {
-		return
-	}
+	syncResource(
+		ctx, &req.Plan, &resp.Diagnostics, &resp.State,
+		"Site", "update",
+		r.client.UpdateSite, toOgoSite, updateSitePlan)
 }
 
 func toOgoSite(plan *SiteResourceModel, diagnostics *diag.Diagnostics) *ogosecurity.Site {
 	var tlsOpt *ogosecurity.TlsOptions
+	var customPagesProfile *ogosecurity.Uid
 	s := ogosecurity.Site{
 		DomainName: plan.DomainName.ValueString(),
 		Cluster: ogosecurity.Cluster{
@@ -876,6 +867,7 @@ func toOgoSite(plan *SiteResourceModel, diagnostics *diag.Diagnostics) *ogosecur
 		OriginPort:           plan.OriginPort.ValueInt32Pointer(),
 		PassTlsClientCert:    plan.PassTlsClientCert.ValueString(),
 		TlsOptions:           tlsOpt,
+		CustomPagesProfile:   customPagesProfile,
 		IpExceptions:         toIpExceptions(plan.IpExceptions),
 		BlacklistedIps:       toIpExceptions(plan.BlacklistedIps),
 	}
@@ -933,6 +925,13 @@ func toOgoSite(plan *SiteResourceModel, diagnostics *diag.Diagnostics) *ogosecur
 		}
 	}
 
+	// Custom pages profile
+	if plan.CustomPagesProfileUid.ValueString() != "" {
+		s.CustomPagesProfile = &ogosecurity.Uid{
+			Uid: plan.CustomPagesProfileUid.ValueString(),
+		}
+	}
+
 	// Blacklist Countries
 	s.BlacklistedCountries = []string{}
 	for _, country := range plan.BlacklistedCountries {
@@ -977,6 +976,11 @@ func toOgoSite(plan *SiteResourceModel, diagnostics *diag.Diagnostics) *ogosecur
 			DefaultPolicy: rule.DefaultPolicy.ValueString(),
 			IpExceptions:  []string{},
 		}
+		if rule.CustomPagesProfileUid.ValueString() != "" {
+			r.CustomPagesProfile = &ogosecurity.Uid{
+				Uid: rule.CustomPagesProfileUid.ValueString(),
+			}
+		}
 
 		for _, path := range rule.Paths {
 			r.Paths = append(r.Paths, path.ValueString())
@@ -1006,7 +1010,7 @@ func toOgoSite(plan *SiteResourceModel, diagnostics *diag.Diagnostics) *ogosecur
 	return &s
 }
 
-func updatePlan(plan *SiteResourceModel, site *ogosecurity.Site, respDiagnostics *diag.Diagnostics) {
+func updateSitePlan(plan *SiteResourceModel, site *ogosecurity.Site, respDiagnostics *diag.Diagnostics) {
 	// Map response body to schema and populate Computed attribute values
 	plan.ClusterEntrypoint4 = types.StringValue(site.Cluster.Entrypoint4)
 	plan.ClusterEntrypoint6 = types.StringValue(site.Cluster.Entrypoint6)

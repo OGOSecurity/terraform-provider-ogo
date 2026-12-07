@@ -3,6 +3,12 @@
 
 package ogosecurity
 
+type SiteDomainName struct {
+	DomainName string `json:"domainName"`
+}
+
+type SitesDomainNameResponse Page[SiteDomainName]
+
 // Site objects.
 type Site struct {
 	DomainName                string                     `json:"domainName"`
@@ -27,6 +33,7 @@ type Site struct {
 	Hsts                      string                     `json:"hsts,omitempty"`
 	PassTlsClientCert         string                     `json:"passTlsClientCert,omitempty"`
 	TlsOptions                *TlsOptions                `json:"tlsOptions"`
+	CustomPagesProfile        *Uid                       `json:"customPagesProfile"`
 	BlacklistedCountries      []string                   `json:"blacklistedCountries"`
 	BrainOverrides            map[string]float64         `json:"brainOverrides"`
 	IpExceptions              []IpException              `json:"ipExceptions,omitempty"`
@@ -55,14 +62,15 @@ type RewriteRule struct {
 }
 
 type Rule struct {
-	Active        bool     `json:"active"`
-	Action        string   `json:"action"`
-	Cache         bool     `json:"cache"`
-	Challenge     *string  `json:"challenge"`
-	Comment       string   `json:"comment"`
-	Paths         []string `json:"paths"`
-	DefaultPolicy string   `json:"defaultPolicy"`
-	IpExceptions  []string `json:"ipExceptions"`
+	Active             bool     `json:"active"`
+	Action             string   `json:"action"`
+	Cache              bool     `json:"cache"`
+	Challenge          *string  `json:"challenge"`
+	Comment            string   `json:"comment"`
+	Paths              []string `json:"paths"`
+	DefaultPolicy      string   `json:"defaultPolicy"`
+	IpExceptions       []string `json:"ipExceptions"`
+	CustomPagesProfile *Uid     `json:"customPagesProfile"`
 }
 
 type IpException struct {
@@ -83,6 +91,34 @@ type TlsOptions struct {
 type TlsOptionsResponse struct {
 	TlsOptions []TlsOptions `json:"content"`
 	Count      int          `json:"totalElements"`
+}
+
+type Uid struct {
+	Uid string `json:"uid"`
+}
+
+type CustomPagesProfile struct {
+	Uid                 string             `json:"uid"`
+	Name                string             `json:"name"`
+	Comment             string             `json:"comment"`
+	BlockedTemplate     *PageTemplate      `json:"blockedTemplate"`
+	OriginErrorTemplate *PageTemplate      `json:"originErrorTemplate"`
+	ChallengeTemplate   *ChallengeTemplate `json:"challengeTemplate"`
+}
+
+type CustomPagesProfilesResponse struct {
+	CustomPagesProfiles []CustomPagesProfile `json:"content"`
+	Count               int                  `json:"totalElements"`
+}
+
+type PageTemplate struct {
+	ContentType string `json:"contentType"`
+	Body        string `json:"body"`
+}
+type ChallengeTemplate struct {
+	BackgroundColor string `json:"backgroundColor"`
+	Header          string `json:"header"`
+	Footer          string `json:"footer"`
 }
 
 // Cluster objects.
@@ -133,6 +169,12 @@ type Contract struct {
 type ContractHolder struct {
 	Code        string `json:"code"`
 	CompanyName string `json:"companyName"`
+}
+
+type Page[T any] struct {
+	Content []T  `json:"content"`
+	Count   int  `json:"totalElements"`
+	Last    bool `json:"last"`
 }
 
 type ContractsResponse struct {

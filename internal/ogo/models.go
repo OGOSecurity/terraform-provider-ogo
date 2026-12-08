@@ -38,6 +38,7 @@ type Site struct {
 	BrainOverrides            map[string]float64         `json:"brainOverrides"`
 	IpExceptions              []IpException              `json:"ipExceptions,omitempty"`
 	BlacklistedIps            []IpException              `json:"blacklistedIps,omitempty"`
+	TrustedIps                []IpException              `json:"trustedIps,omitempty"`
 	UrlExceptions             []UrlException             `json:"urlExceptions"`
 	RewriteRules              []RewriteRule              `json:"rewriteRules"`
 	Rules                     []Rule                     `json:"rules"`

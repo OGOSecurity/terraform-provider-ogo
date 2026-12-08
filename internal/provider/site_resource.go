@@ -73,6 +73,7 @@ type SiteResourceModel struct {
 	BlacklistedCountries          []types.String                  `tfsdk:"blacklisted_countries"`
 	IpExceptions                  []IpExceptionModel              `tfsdk:"ip_exceptions"`
 	BlacklistedIps                []IpExceptionModel              `tfsdk:"blacklisted_ips"`
+	TrustedIps                    []IpExceptionModel              `tfsdk:"trusted_ips"`
 	UrlExceptions                 []UrlExceptionModel             `tfsdk:"url_exceptions"`
 	RewriteRules                  []RewriteRuleModel              `tfsdk:"rewrite_rules"`
 	Rules                         []RuleModel                     `tfsdk:"rules"`
@@ -438,6 +439,34 @@ func (r *siteResource) Schema(_ context.Context, _ resource.SchemaRequest, resp 
 					),
 				),
 			},
+			"trusted_ips": schema.SetNestedAttribute{
+				Optional:    true,
+				Computed:    true,
+				Description: "Additional trusted IPs for X-Forwarded-For headers.",
+				NestedObject: schema.NestedAttributeObject{
+					Attributes: map[string]schema.Attribute{
+						"ip": schema.StringAttribute{
+							Required:    true,
+							Description: "IP address to trust.",
+						},
+						"comment": schema.StringAttribute{
+							Optional:    true,
+							Description: "Description associated with this IP.",
+						},
+					},
+				},
+				Default: setdefault.StaticValue(
+					types.SetValueMust(
+						types.ObjectType{
+							AttrTypes: map[string]attr.Type{
+								"ip":      types.StringType,
+								"comment": types.StringType,
+							},
+						},
+						[]attr.Value{},
+					),
+				),
+			},
 			"rewrite_rules": schema.ListNestedAttribute{
 				Optional:    true,
 				Computed:    true,
@@ -772,6 +801,15 @@ func (r *siteResource) Read(ctx context.Context, req resource.ReadRequest, resp 
 		})
 	}
 
+	// Trusted IPs
+	state.TrustedIps = []IpExceptionModel{}
+	for _, ipException := range site.TrustedIps {
+		state.TrustedIps = append(state.TrustedIps, IpExceptionModel{
+			Ip:      types.StringValue(ipException.Ip),
+			Comment: types.StringValue(ipException.Comment),
+		})
+	}
+
 	// Rewrite rules
 	state.RewriteRules = []RewriteRuleModel{}
 	for _, rewrite := range site.RewriteRules {
@@ -870,6 +908,7 @@ func toOgoSite(plan *SiteResourceModel, diagnostics *diag.Diagnostics) *ogosecur
 		CustomPagesProfile:   customPagesProfile,
 		IpExceptions:         toIpExceptions(plan.IpExceptions),
 		BlacklistedIps:       toIpExceptions(plan.BlacklistedIps),
+		TrustedIps:           toIpExceptions(plan.TrustedIps),
 	}
 	if plan.SecondaryClusterUid.ValueString() != "" {
 		s.SecondaryCluster = &ogosecurity.Cluster{

@@ -59,6 +59,7 @@ func TestAccSiteResource(t *testing.T) {
 					resource.TestCheckResourceAttr("ogo_shield_site.foo", "rules.#", "0"),
 					resource.TestCheckResourceAttr("ogo_shield_site.foo", "status", "CREATED"),
 					resource.TestCheckResourceAttr("ogo_shield_site.foo", "tags.#", "0"),
+					resource.TestCheckResourceAttr("ogo_shield_site.foo", "trusted_ips.#", "0"),
 					resource.TestCheckResourceAttr("ogo_shield_site.foo", "url_exceptions.#", "0"),
 					// Verify dynamic values have any value set in the state.
 					resource.TestCheckResourceAttrSet("ogo_shield_site.foo", "last_updated"),
@@ -194,6 +195,16 @@ resource "ogo_shield_site" "bar" {
       comment = "Attacker IPv4"
     }
   ]
+  trusted_ips = [
+    {
+      ip      = "6.6.6.6/31"
+      comment = "CDN 1"
+    },
+    {
+      ip      = "7.7.7.7/30"
+      comment = "CDN 2"
+    }
+  ]
 }
 `,
 				Check: resource.ComposeAggregateTestCheckFunc(
@@ -269,6 +280,11 @@ resource "ogo_shield_site" "bar" {
 					resource.TestCheckResourceAttr("ogo_shield_site.bar", "tags.#", "2"),
 					resource.TestCheckTypeSetElemAttr("ogo_shield_site.bar", "tags.*", "app"),
 					resource.TestCheckTypeSetElemAttr("ogo_shield_site.bar", "tags.*", "dev"),
+					resource.TestCheckResourceAttr("ogo_shield_site.bar", "trusted_ips.#", "2"),
+					resource.TestCheckResourceAttr("ogo_shield_site.bar", "trusted_ips.0.ip", "6.6.6.6/31"),
+					resource.TestCheckResourceAttr("ogo_shield_site.bar", "trusted_ips.0.comment", "CDN 1"),
+					resource.TestCheckResourceAttr("ogo_shield_site.bar", "trusted_ips.1.ip", "7.7.7.7/30"),
+					resource.TestCheckResourceAttr("ogo_shield_site.bar", "trusted_ips.1.comment", "CDN 2"),
 					resource.TestCheckResourceAttr("ogo_shield_site.bar", "url_exceptions.#", "1"),
 					resource.TestCheckResourceAttr("ogo_shield_site.bar", "url_exceptions.0.path", "/monitoring"),
 					resource.TestCheckResourceAttr("ogo_shield_site.bar", "url_exceptions.0.comment", "Supervision"),
@@ -357,6 +373,12 @@ resource "ogo_shield_site" "bar" {
       comment = "Other attacker"
     }
   ]
+  trusted_ips = [
+    {
+      ip      = "7.7.7.7/28"
+      comment = "My CDN"
+    }
+  ]
 }
 `,
 				Check: resource.ComposeAggregateTestCheckFunc(
@@ -425,6 +447,9 @@ resource "ogo_shield_site" "bar" {
 					resource.TestCheckTypeSetElemAttr("ogo_shield_site.bar", "tags.*", "prod"),
 					resource.TestCheckTypeSetElemAttr("ogo_shield_site.bar", "tags.*", "platinium"),
 					resource.TestCheckResourceAttr("ogo_shield_site.bar", "tlsoptions_uid", tlsOptionsUid),
+					resource.TestCheckResourceAttr("ogo_shield_site.bar", "trusted_ips.#", "1"),
+					resource.TestCheckResourceAttr("ogo_shield_site.bar", "trusted_ips.0.ip", "7.7.7.7/28"),
+					resource.TestCheckResourceAttr("ogo_shield_site.bar", "trusted_ips.0.comment", "My CDN"),
 					resource.TestCheckResourceAttr("ogo_shield_site.bar", "custom_pages_profile_uid", customPagesProfileUid),
 					resource.TestCheckResourceAttr("ogo_shield_site.bar", "url_exceptions.#", "1"),
 					resource.TestCheckResourceAttr("ogo_shield_site.bar", "url_exceptions.0.path", "/health"),
@@ -470,6 +495,7 @@ resource "ogo_shield_site" "bar" {
 					resource.TestCheckResourceAttr("ogo_shield_site.with-secondary-cluster", "rules.#", "0"),
 					resource.TestCheckResourceAttr("ogo_shield_site.with-secondary-cluster", "status", "CREATED"),
 					resource.TestCheckResourceAttr("ogo_shield_site.with-secondary-cluster", "tags.#", "0"),
+					resource.TestCheckResourceAttr("ogo_shield_site.with-secondary-cluster", "trusted_ips.#", "0"),
 					resource.TestCheckResourceAttr("ogo_shield_site.with-secondary-cluster", "url_exceptions.#", "0"),
 					// Verify dynamic values have any value set in the state.
 					resource.TestCheckResourceAttrSet("ogo_shield_site.with-secondary-cluster", "last_updated"),

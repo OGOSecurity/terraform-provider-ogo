@@ -163,6 +163,7 @@ resource "ogo_shield_site" "bar_example_com" {
 - `secondary_cluster_uid` (String) Secondary Cluster UID on which site is deployed (**force site recreation if modified**). List of available cluster and associated UID can be retrieved from `ogo_shield_clusters` data source.
 - `tags` (Set of String) List of tags.
 - `tlsoptions_uid` (String) UID of TLS options to be applied to this site. List of available TLS options and associated UID can be retrieved from `ogo_shield_tlsoptions` data source.
+- `trusted_ips` (Attributes Set) Additional trusted IPs for X-Forwarded-For headers. (see [below for nested schema](#nestedatt--trusted_ips))
 - `url_exceptions` (Attributes Set) Passthrough mode on URL regular expressions. The matching requests will never be blocked. (see [below for nested schema](#nestedatt--url_exceptions))
 
 ### Read-Only
@@ -270,6 +271,18 @@ Optional:
   * **forced**: always issue a challenge.
 - `comment` (String) Description associated with this rule.
 - `custom_pages_profile_uid` (String) UID of custom pages profile to be applied when the rule matches. List of available custom pages profiles and associated UID can be retrieved from `ogo_shield_custompagesprofiles` data source.
+
+
+<a id="nestedatt--trusted_ips"></a>
+### Nested Schema for `trusted_ips`
+
+Required:
+
+- `ip` (String) IP address to trust.
+
+Optional:
+
+- `comment` (String) Description associated with this IP.
 
 
 <a id="nestedatt--url_exceptions"></a>
